@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Golf Rankings</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Source+Sans+3:wght@300;400;600&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+:root{
+  --bg:#f4f6f2;--bg2:#eaede6;--surface:#ffffff;--border:#d0d8cc;--border2:#c0cbb9;
+  --green-dark:#2d5a2d;--green-mid:#4a7c4a;--green-light:#6da86d;--green-pale:#d6e8d6;
+  --grey-dark:#3a3f38;--grey-mid:#6b7468;--grey-light:#9aa394;--grey-pale:#e4e8e2;
+  --gold:#8b6914;--sky:#2e6b9e;--text:#1c2b1c;--text-muted:#7a8a76;
+  --tier-god:#8b0000;--tier-1:#1a4480;--tier-2:#2d5a2d;--tier-3:#7a4f10;--tier-4:#5a3070;--tier-5:#3a4a3a;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Source Sans 3',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+.masthead{background:var(--green-dark);border-bottom:3px solid var(--green-light);padding:2rem 3rem 1.5rem;display:flex;align-items:flex-end;gap:2rem;position:sticky;top:0;z-index:100;box-shadow:0 2px 12px rgba(0,0,0,.18)}
+.masthead-text h1{font-family:'Playfair Display',serif;font-size:clamp(1.8rem,4vw,3rem);font-weight:900;letter-spacing:-.02em;color:#fff;line-height:1}
+.masthead-text p{font-family:'Courier Prime',monospace;font-size:.78rem;color:var(--green-pale);margin-top:.3rem;letter-spacing:.1em;text-transform:uppercase}
+.masthead-stats{margin-left:auto;display:flex;gap:1.5rem;align-items:flex-end;flex-wrap:wrap}
+.stat-pill .num{font-family:'Playfair Display',serif;font-size:1.8rem;font-weight:700;color:#fff;line-height:1;text-align:center}
+.stat-pill .lbl{font-family:'Courier Prime',monospace;font-size:.62rem;color:var(--green-pale);letter-spacing:.12em;text-transform:uppercase;text-align:center}
+.tab-bar{background:var(--surface);border-bottom:2px solid var(--border);display:flex;padding:0 3rem;overflow-x:auto;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.tab-btn{font-family:'Courier Prime',monospace;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;padding:.85rem 1.2rem;background:none;border:none;color:var(--grey-mid);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;transition:all .2s;white-space:nowrap}
+.tab-btn:hover{color:var(--green-dark)}
+.tab-btn.active{color:var(--green-dark);border-bottom-color:var(--green-mid);font-weight:700}
+.content{padding:2rem 3rem 4rem;max-width:1400px;margin:0 auto}
+.tab-panel{display:none}.tab-panel.active{display:block}
+.section-title{font-family:'Playfair Display',serif;font-size:1.5rem;font-weight:700;color:var(--green-dark);margin-bottom:1.2rem;padding-bottom:.4rem;border-bottom:2px solid var(--green-pale)}
+.section-sub{font-family:'Courier Prime',monospace;font-size:.7rem;color:var(--grey-mid);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.5rem}
+.tier-badge{font-size:.62rem;font-family:'Courier Prime',monospace;letter-spacing:.05em;padding:.18rem .55rem;border-radius:3px;font-weight:700;white-space:nowrap}
+.badge-God{background:var(--tier-god);color:#fff}.badge-1{background:var(--tier-1);color:#fff}.badge-2{background:var(--tier-2);color:#fff}
+.badge-3{background:var(--tier-3);color:#fff}.badge-4{background:var(--tier-4);color:#fff}.badge-5{background:var(--tier-5);color:#fff}.badge-6{background:#ccc;color:#555}
+.course-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.9rem}
+.course-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.95rem 1.1rem;transition:border-color .2s,box-shadow .2s,transform .2s;position:relative;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.course-card:hover{border-color:var(--green-mid);box-shadow:0 4px 16px rgba(45,90,45,.12);transform:translateY(-2px)}
+.card-rank{position:absolute;top:.7rem;right:.8rem;font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:900;color:var(--border2);line-height:1}
+.card-name{font-family:'Playfair Display',serif;font-size:.95rem;font-weight:700;color:var(--text);line-height:1.2;padding-right:2.5rem;margin-bottom:.2rem}
+.card-loc{font-family:'Courier Prime',monospace;font-size:.67rem;color:var(--grey-mid);letter-spacing:.08em;text-transform:uppercase;margin-bottom:.5rem}
+.card-score{font-family:'Playfair Display',serif;font-size:1.5rem;font-weight:700;color:var(--green-dark)}
+.card-score span{font-size:.72rem;font-family:'Source Sans 3',sans-serif;color:var(--grey-light);font-weight:400}
+.card-bars{margin-top:.6rem;display:flex;flex-direction:column;gap:3px}
+.mini-bar-row{display:flex;align-items:center;gap:5px}
+.mini-bar-lbl{font-family:'Courier Prime',monospace;font-size:.57rem;color:var(--grey-mid);width:50px;flex-shrink:0}
+.mini-bar-track{flex:1;height:4px;background:var(--grey-pale);border-radius:2px;overflow:hidden}
+.mini-bar-fill{height:100%;border-radius:2px;background:var(--green-mid)}
+.mini-bar-val{font-family:'Courier Prime',monospace;font-size:.57rem;color:var(--grey-dark);width:20px;text-align:right}
+.card-designer{font-size:.68rem;color:var(--grey-mid);margin-top:.35rem}
+.card-designer strong{color:var(--sky)}
+.card-comment{margin-top:.6rem;font-size:.76rem;color:var(--text-muted);font-style:italic;line-height:1.4;border-top:1px solid var(--border);padding-top:.5rem;display:none}
+.course-card:hover .card-comment{display:block}
+.tier-section{margin-bottom:2.5rem}
+.tier-label-bar{display:flex;align-items:center;gap:1rem;margin-bottom:1rem}
+.tier-pill{font-family:'Playfair Display',serif;font-size:.82rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:.3rem .9rem;display:inline-block;border-radius:3px}
+.tier-God .tier-pill{background:var(--tier-god);color:#fff}.tier-1 .tier-pill{background:var(--tier-1);color:#fff}
+.tier-2 .tier-pill{background:var(--tier-2);color:#fff}.tier-3 .tier-pill{background:var(--tier-3);color:#fff}
+.tier-4 .tier-pill{background:var(--tier-4);color:#fff}.tier-5 .tier-pill{background:var(--tier-5);color:#fff}.tier-6 .tier-pill{background:#bbb;color:#444}
+.tier-meta{font-family:'Courier Prime',monospace;font-size:.7rem;color:var(--grey-mid)}
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+.chart-box{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:1.3rem;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.chart-box.full{grid-column:1/-1}
+.chart-title{font-family:'Playfair Display',serif;font-size:.95rem;color:var(--green-dark);margin-bottom:.9rem;font-weight:700}
+.chart-box canvas{max-height:300px}
+.geo-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.3rem;margin-bottom:1.5rem}
+.geo-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:1.1rem;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.geo-card h3{font-family:'Playfair Display',serif;font-size:.88rem;color:var(--green-dark);margin-bottom:.8rem;font-weight:700;border-bottom:1px solid var(--border);padding-bottom:.4rem}
+.geo-row{display:flex;justify-content:space-between;align-items:center;padding:.3rem 0;border-bottom:1px solid var(--bg2)}
+.geo-row-name{font-size:.8rem;color:var(--text);flex:1}
+.geo-row-count{font-family:'Courier Prime',monospace;font-size:.75rem;color:var(--grey-mid);background:var(--grey-pale);padding:.1rem .45rem;border-radius:3px;margin-left:.4rem}
+.geo-row-avg{font-family:'Courier Prime',monospace;font-size:.75rem;color:var(--green-dark);margin-left:.4rem;min-width:38px;text-align:right;font-weight:700}
+.arch-list{display:flex;flex-direction:column;gap:.7rem}
+.arch-row{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.9rem 1.1rem;display:grid;grid-template-columns:190px 1fr auto auto;align-items:center;gap:.9rem;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+.arch-name{font-family:'Playfair Display',serif;font-size:.92rem;color:var(--text);font-weight:700}
+.arch-courses{display:flex;flex-wrap:wrap;gap:.25rem}
+.arch-tag{font-size:.63rem;background:var(--grey-pale);color:var(--grey-dark);padding:.15rem .45rem;border-radius:3px;font-family:'Courier Prime',monospace;white-space:nowrap}
+.arch-count{font-family:'Courier Prime',monospace;font-size:.72rem;color:var(--grey-mid);white-space:nowrap}
+.arch-avg{font-family:'Playfair Display',serif;font-size:1.25rem;font-weight:700;color:var(--green-dark);min-width:55px;text-align:right}
+.filter-bar{display:flex;gap:.8rem;margin-bottom:1.2rem;flex-wrap:wrap;align-items:center}
+.filter-bar select,.filter-bar input{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.38rem .7rem;font-family:'Courier Prime',monospace;font-size:.72rem;border-radius:4px;outline:none}
+.filter-bar select:focus,.filter-bar input:focus{border-color:var(--green-mid);box-shadow:0 0 0 2px var(--green-pale)}
+.filter-bar label{font-family:'Courier Prime',monospace;font-size:.67rem;color:var(--grey-mid);letter-spacing:.08em;text-transform:uppercase}
+.table-wrap{overflow-x:auto;border-radius:6px;border:1px solid var(--border);box-shadow:0 1px 6px rgba(0,0,0,.06)}
+table{width:100%;border-collapse:collapse;font-size:.8rem}
+thead tr{background:var(--green-dark)}
+th{font-family:'Courier Prime',monospace;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:#d6e8d6;padding:.7rem .9rem;text-align:left;white-space:nowrap;cursor:pointer;user-select:none}
+th:hover{color:#fff}
+td{padding:.55rem .9rem;border-bottom:1px solid var(--bg2);color:var(--text);vertical-align:middle}
+tbody tr:nth-child(even) td{background:var(--bg)}
+tr:hover td{background:var(--green-pale) !important}
+.td-rank{font-family:'Playfair Display',serif;font-weight:700;color:var(--green-dark);font-size:.95rem}
+.td-score{font-family:'Playfair Display',serif;font-weight:700;color:var(--green-dark)}
+.top10-list{display:flex;flex-direction:column;border-radius:6px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.top10-row{display:grid;grid-template-columns:56px 1fr 80px 100px;align-items:center;gap:.9rem;padding:1rem 1.3rem;background:var(--surface);border-bottom:1px solid var(--border);transition:background .15s}
+.top10-row:hover{background:var(--green-pale)}
+.t10-rank{font-family:'Playfair Display',serif;font-size:2.3rem;font-weight:900;color:var(--border2);line-height:1}
+.top10-row:nth-child(1) .t10-rank{color:var(--gold)}.top10-row:nth-child(2) .t10-rank{color:var(--grey-light)}.top10-row:nth-child(3) .t10-rank{color:#a07c4a}
+.t10-name{font-family:'Playfair Display',serif;font-size:1rem;font-weight:700;color:var(--text)}
+.t10-loc{font-family:'Courier Prime',monospace;font-size:.66rem;color:var(--grey-mid);letter-spacing:.08em;text-transform:uppercase;margin-top:.15rem}
+.t10-designer{font-size:.7rem;color:var(--sky);margin-top:.15rem}
+.t10-score{font-family:'Playfair Display',serif;font-size:1.7rem;font-weight:700;color:var(--green-dark);text-align:right}
+.t10-tier{text-align:right}
+#map-container{width:100%;height:620px;border-radius:6px;border:1px solid var(--border);overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.leaflet-popup-content-wrapper{background:var(--surface);border:1px solid var(--green-mid);border-radius:6px;box-shadow:0 4px 20px rgba(0,0,0,.15)}
+.leaflet-popup-content{color:var(--text);font-family:'Source Sans 3',sans-serif;margin:10px 14px;min-width:220px}
+.leaflet-popup-tip{background:var(--surface)}
+.leaflet-popup-close-button{color:var(--grey-mid) !important;font-size:16px !important}
+.popup-rank{font-family:'Courier Prime',monospace;font-size:.68rem;color:var(--grey-mid);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.popup-name{font-family:'Playfair Display',serif;font-size:1rem;font-weight:700;color:var(--green-dark);line-height:1.2;margin:.2rem 0}
+.popup-loc{font-family:'Courier Prime',monospace;font-size:.67rem;color:var(--grey-mid);letter-spacing:.06em;text-transform:uppercase}
+.popup-score{font-family:'Playfair Display',serif;font-size:1.5rem;font-weight:700;color:var(--green-dark);margin:.4rem 0 .2rem}
+.popup-designer{font-size:.72rem;color:var(--sky);margin-bottom:.3rem}
+.popup-comment{font-size:.75rem;color:var(--text-muted);font-style:italic;line-height:1.4;border-top:1px solid var(--border);padding-top:.4rem;margin-top:.4rem;max-height:80px;overflow-y:auto}
+.popup-badges{display:flex;gap:.3rem;align-items:center;margin:.3rem 0}
+.map-controls{display:flex;gap:.8rem;margin-bottom:1rem;flex-wrap:wrap;align-items:center}
+.map-controls select,.map-controls input{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.35rem .7rem;font-family:'Courier Prime',monospace;font-size:.72rem;border-radius:4px;outline:none}
+.map-controls label{font-family:'Courier Prime',monospace;font-size:.67rem;color:var(--grey-mid);letter-spacing:.08em;text-transform:uppercase}
+.map-legend{display:flex;gap:1rem;flex-wrap:wrap;margin-top:.8rem}
+.map-legend-item{display:flex;align-items:center;gap:.4rem;font-family:'Courier Prime',monospace;font-size:.68rem;color:var(--grey-dark)}
+.map-legend-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--green-mid)}
+@media(max-width:900px){
+  .masthead{flex-direction:column;align-items:flex-start;padding:1.5rem}
+  .masthead-stats{margin-left:0}.content{padding:1.5rem}
+  .charts-grid{grid-template-columns:1fr}.geo-grid{grid-template-columns:1fr}
+  .arch-row{grid-template-columns:1fr}.top10-row{grid-template-columns:46px 1fr 70px}
+  .t10-tier{display:none}
+}
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="masthead-text">
+    <h1>My Golf Rankings</h1>
+    <p>A personal record of courses played &amp; ranked</p>
+  </div>
+  <div class="masthead-stats" id="header-stats"></div>
+</header>
+<nav class="tab-bar">
+  <button class="tab-btn active" data-tab="top10">Top Rankings</button>
+  <button class="tab-btn" data-tab="tiers">By Tier</button>
+  <button class="tab-btn" data-tab="geo">Geography</button>
+  <button class="tab-btn" data-tab="architects">Architects</button>
+  <button class="tab-btn" data-tab="attributes">Attributes</button>
+  <button class="tab-btn" data-tab="map">Map</button>
+  <button class="tab-btn" data-tab="table">Full List</button>
+</nav>
+<main class="content">
+  <div id="top10" class="tab-panel active"></div>
+  <div id="tiers" class="tab-panel"></div>
+  <div id="geo" class="tab-panel"></div>
+  <div id="architects" class="tab-panel"></div>
+  <div id="attributes" class="tab-panel"></div>
+  <div id="map" class="tab-panel"></div>
+  <div id="table" class="tab-panel"></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function() {
+var RAW = [{"routing": 10.0, "history": 10.0, "memories": 10.0, "value": 9.5, "vibes": 10.0, "visuals": 10.0, "bonus": 4.0, "adj_score": 99.0, "tier": "God", "rank": 1, "name": "Royal Dornoch(Championship)", "city": "Dornoch", "state": "SCOT", "world": "World", "access": "Public", "designer": "Old Tom Morris", "year": "2018", "comment": "A virtual tie with RCD. But Dornoch connects more to the water, which is something I miss at RCD and I feel like I could play it every day, where RCD might kill me.", "lat": 57.8793, "lng": -4.0262}, {"routing": 10.0, "history": 10.0, "memories": 10.0, "value": 9.5, "vibes": 9.75, "visuals": 10.0, "bonus": 4.0, "adj_score": 98.38, "tier": "God", "rank": 2, "name": "Royal County Down (Championship)", "city": "Newcastle", "state": "NI", "world": "World", "access": "Public", "designer": "Old Tom Morris", "year": "2023", "comment": "Really 1A/1B with Dornoch. RCD has another level to it in a way that Dornoch doesn't. Whether it's the mountains, gorse, etc., RCD is in your face championship golf for good and bad!", "lat": 54.2026, "lng": -5.888}, {"routing": 10.0, "history": 10.0, "memories": 10.0, "value": 9.0, "vibes": 9.5, "visuals": 10.0, "bonus": 4.0, "adj_score": 97.75, "tier": "God", "rank": 3, "name": "Lahinch (Old)", "city": "Lahinch", "state": "IR", "world": "World", "access": "Public", "designer": "Old Tom Morris, Alistair MacKenzie", "year": "2023", "comment": "Maybe the most fun links course I've ever played.", "lat": 52.9338, "lng": -9.3481}, {"routing": 10.0, "history": 10.0, "memories": 10.0, "value": 9.0, "vibes": 10.0, "visuals": 7.5, "bonus": 5.0, "adj_score": 96.25, "tier": "God", "rank": 4, "name": "St. Andrews (The Old Course)", "city": "St. Andrews", "state": "SCOT", "world": "World", "access": "Public", "designer": "Old Tom Morris", "year": "2018", "comment": "All that it should be. Some holes are a bit blurry and I know I'd benefit from another go.", "lat": 56.3398, "lng": -2.7967}, {"routing": 9.0, "history": 10.0, "memories": 10.0, "value": 8.0, "vibes": 8.0, "visuals": 10.0, "bonus": 5.0, "adj_score": 92.5, "tier": "God", "rank": 5, "name": "Ballybunion (Old)", "city": "Ballybunion", "state": "IR", "world": "World", "access": "Public", "designer": "James McKenna", "year": "2023", "comment": "Truly big boy links golf.", "lat": 52.5088, "lng": -9.6716}, {"routing": 10.0, "history": 10.0, "memories": 8.0, "value": 6.5, "vibes": 10.0, "visuals": 7.5, "bonus": 3.0, "adj_score": 91.25, "tier": "God", "rank": 6, "name": "Pasatiempo Golf Club", "city": "Santa Cruz", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Alistair MacKenzie", "year": "Multiple", "comment": "Played it four times, and never gotten close to figuring it out. Not a bad hole out there.", "lat": 36.9741, "lng": -122.0308}, {"routing": 8.0, "history": 10.0, "memories": 10.0, "value": 8.0, "vibes": 8.0, "visuals": 10.0, "bonus": 5.0, "adj_score": 90.0, "tier": "God", "rank": 7, "name": "Pebble Beach Golf Links", "city": "Monterey", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Jack Neville, Chandler Egan", "year": "Multiple", "comment": "It's probably ranked above where I really feel about it (though it would still be top-10) but it benefits from tournaments and EA Sports, etc.", "lat": 36.6002, "lng": -121.8947}, {"routing": 9.25, "history": 9.25, "memories": 9.25, "value": null, "vibes": 9.0, "visuals": 9.0, "bonus": 0, "adj_score": 86.88, "tier": "God", "rank": 8, "name": "Sunningdale (Old)", "city": "Berkshire", "state": "ENG", "world": "World", "access": "Public", "designer": "Willie Park", "year": "2026", "comment": "As much as the New is what a grown up Poppy Hills and such would be, the Old is what a grown up Pinehurst and Spyglass, etc., would be. Literally perfect.", "lat": 51.45, "lng": -0.9781}, {"routing": 9.25, "history": 9.25, "memories": 9.25, "value": null, "vibes": 9.25, "visuals": 8.5, "bonus": 0, "adj_score": 86.75, "tier": "God", "rank": 9, "name": "Royal St. George's", "city": "Sandwich", "state": "ENG", "world": "World", "access": "Public", "designer": "Ramsay Hunter, Frank Pennink", "year": "2026", "comment": "Not clearly distinctive except every hole is so good. The 5th was mine and many others favorite, but even without the madness of HAIL and the grandeur of the roast lunch, it is just a God Tier course thru and thru", "lat": 51.274, "lng": 1.3376}, {"routing": 8.0, "history": 7.0, "memories": 10.0, "value": 10.0, "vibes": 10.0, "visuals": 10.0, "bonus": 1.0, "adj_score": 86.5, "tier": "God", "rank": 10, "name": "Carne Golf Links (Wild Atlantic Dunes)", "city": "Belmullet", "state": "IR", "world": "World", "access": "Public", "designer": "Eddie Hackett", "year": "2023", "comment": "One of my all-time favorite rounds.", "lat": 54.2242, "lng": -9.9897}, {"routing": 9.25, "history": 10.0, "memories": 9.0, "value": 7.0, "vibes": 7.0, "visuals": 8.0, "bonus": 5.0, "adj_score": 86.13, "tier": "God", "rank": 11, "name": "Carnoustie (Championship)", "city": "Angus", "state": "SCOT", "world": "World", "access": "Public", "designer": "Old Tom Morris", "year": "2018", "comment": "Played three weeks after the 2018 Open. Exceptionally hard, exceptionally fun. Too wet!", "lat": 56.6576, "lng": -2.8927}, {"routing": 9.0, "history": 10.0, "memories": 9.0, "value": 8.0, "vibes": 8.0, "visuals": 8.0, "bonus": 3.0, "adj_score": 86.0, "tier": "God", "rank": 12, "name": "Royal Portrush (Dunluce)", "city": "Portrush", "state": "NI", "world": "World", "access": "Public", "designer": "Harry Colt", "year": "2023", "comment": "Amazing stuff, very challenging especially in weather. The rough was a prison sentence.", "lat": 55.2059, "lng": -6.6601}, {"routing": 9.0, "history": 10.0, "memories": 9.0, "value": 5.5, "vibes": 6.0, "visuals": 10.0, "bonus": 4.0, "adj_score": 85.0, "tier": "God", "rank": 13, "name": "Turnberry (Ailsa)", "city": "Turnberry", "state": "SCOT", "world": "World", "access": "Public", "designer": "Willie Fernie", "year": "2018", "comment": "Won't play again until the current owner is not the current owner but my goodness it's such a brilliant, gorgeous course.", "lat": 55.3276, "lng": -4.8451}, {"routing": 9.0, "history": 8.0, "memories": 9.0, "value": 7.0, "vibes": 10.0, "visuals": 7.0, "bonus": 1.0, "adj_score": 84.5, "tier": "God", "rank": 14, "name": "Old Macdonald", "city": "Bandon", "state": "OR", "world": "U.S.", "access": "Public", "designer": "Tom Doak", "year": "Multiple", "comment": "The course I think about the most and have scored the best on at Bandon.", "lat": 43.1187, "lng": -124.4087}, {"routing": 9.0, "history": 8.5, "memories": 8.5, "value": null, "vibes": 8.5, "visuals": 8.75, "bonus": 0, "adj_score": 82.38, "tier": "God", "rank": 15, "name": "Royal Porthcawl", "city": "Porthcawl", "state": "WALES", "world": "World", "access": "Public", "designer": "Charles Gibson, Ramsey Hunter", "year": "2026", "comment": "If anything worry is about ranking too high but it's so hard to find fault. Every hole we started thinking was our favorite. No bad holes - none! Great routing, great walk. Such a challenge, but fair. The traps were not perfect sand and the greens were a bit bumpy or this could have been a top-5 course of all time. It's just that good (we also had a perfect weather day).", "lat": 51.4812, "lng": -3.6982}, {"routing": 9.0, "history": 6.0, "memories": 9.0, "value": 7.0, "vibes": 8.0, "visuals": 9.0, "bonus": 3.0, "adj_score": 81.5, "tier": "God", "rank": 16, "name": "Erin Hills", "city": "Erin", "state": "WI", "world": "U.S.", "access": "Public", "designer": "Michael Hurdzan, Dana Fry, Ron Whitten", "year": "2022", "comment": "Amazing walk, some of the best holes I can remember and an incredible time.", "lat": 43.3886, "lng": -88.3412}, {"routing": 8.75, "history": 4.0, "memories": 10.0, "value": 8.0, "vibes": 9.0, "visuals": 10.0, "bonus": 1.0, "adj_score": 81.38, "tier": "God", "rank": 17, "name": "Rosapenna Golf Resort (St. Patricks Links)", "city": "Rosapenna", "state": "IR", "world": "World", "access": "Public", "designer": "Tom Doak", "year": "2023", "comment": "Impossible views, great challenges. Will only get better as it grows in. (Made a hole out eagle on the 8th hole.)", "lat": 55.1659, "lng": -7.9162}, {"routing": 7.5, "history": 7.5, "memories": 9.0, "value": 8.5, "vibes": 9.0, "visuals": 8.5, "bonus": 2.0, "adj_score": 80.75, "tier": "God", "rank": 18, "name": "Chambers Bay", "city": "University Place", "state": "WA", "world": "U.S.", "access": "Public", "designer": "Robert Trent Jones Jr, Jay Blasi", "year": "Multiple", "comment": "Stunning in every aspect. A TOUGH walk and worth every step.", "lat": 47.2165, "lng": -122.5487}, {"routing": 8.5, "history": 8.5, "memories": 8.5, "value": null, "vibes": 8.5, "visuals": 8.5, "bonus": 0, "adj_score": 80.75, "tier": "God", "rank": 19, "name": "Sunningdale (New)", "city": "Berkshire", "state": "ENG", "world": "World", "access": "Public", "designer": "Harry Colt", "year": "2026", "comment": "So, so good. What Poppy Hills wants to be when it grows up. Maybe one too many long par-4's but also as close to perfect as it gets.", "lat": 51.45, "lng": -0.9781}, {"routing": 9.0, "history": 7.0, "memories": 7.0, "value": 3.0, "vibes": 9.25, "visuals": 8.0, "bonus": 1.0, "adj_score": 79.63, "tier": "1", "rank": 20, "name": "Meadow Club", "city": "Fairfax", "state": "CA", "world": "U.S.", "access": "Private", "designer": "Alistair MacKenzie, Mike DeVries", "year": "Multiple", "comment": "Gorgeous, very MacKenzie with the bunkers and the greens. Hard but not in a mean way. Lovely.", "lat": 37.9871, "lng": -122.5886}, {"routing": 8.25, "history": 10.0, "memories": 8.5, "value": 6.0, "vibes": 6.0, "visuals": 8.0, "bonus": 3.0, "adj_score": 78.38, "tier": "1", "rank": 21, "name": "Royal Troon (Old)", "city": "Troon", "state": "SCOT", "world": "World", "access": "Public", "designer": "Willie Fernie", "year": "2018", "comment": "Not sure why some rank it low, it's a good challenge with some terrific holes", "lat": 55.5397, "lng": -4.656}, {"routing": 7.75, "history": 5.0, "memories": 8.0, "value": 7.0, "vibes": 9.0, "visuals": 10.0, "bonus": 1.0, "adj_score": 77.38, "tier": "1", "rank": 22, "name": "Pacific Dunes", "city": "Bandon", "state": "OR", "world": "U.S.", "access": "Public", "designer": "Tom Doak", "year": "Multiple", "comment": "Some holes seem too hard, but it's as beautiful a course as any and a terrific test.", "lat": 43.1187, "lng": -124.4087}, {"routing": 10.0, "history": 10.0, "memories": 6.5, "value": 3.0, "vibes": 6.0, "visuals": 6.0, "bonus": 3.0, "adj_score": 76.75, "tier": "1", "rank": 23, "name": "Pinehurst No. 2", "city": "Pinehurst", "state": "NC", "world": "U.S.", "access": "Public", "designer": "Donald Ross", "year": "Multiple", "comment": "Amazing course that is very, very hard.", "lat": 35.1954, "lng": -79.4695}, {"routing": 8.25, "history": 7.0, "memories": 7.5, "value": null, "vibes": 8.25, "visuals": 8.5, "bonus": 1.0, "adj_score": 76.75, "tier": "1", "rank": 24, "name": "St. Enodoc (Church)", "city": "Cornwall", "state": "ENG", "world": "World", "access": "Public", "designer": "James Braid", "year": "2026", "comment": "With perhaps one truly odd (the par-4 10th) hole and 17 magnificent others, St Enodoc is just truly wonderful with a links course wandering through the cliffs and the countryside, playing firm and fast but the greens were way more receptive than Saunton, and the course just much more playable and fun. I struggled on one (after a horrorshow with a contact lens that left me with no time to warm up) and took a few to find my swing, but hit a 58-degree wedge to three feet on the fourth that made me realize I actually could keep a ball on the green here. Not hitting double bogeys on repeat makes a course a lot more fun. Also probably the best greens of the trip thus far.", "lat": 50.3975, "lng": -4.8997}, {"routing": 9.0, "history": 5.0, "memories": 8.25, "value": 7.0, "vibes": 9.0, "visuals": 6.5, "bonus": 1.0, "adj_score": 75.63, "tier": "1", "rank": 25, "name": "Bandon Trails", "city": "Bandon", "state": "OR", "world": "U.S.", "access": "Public", "designer": "Bill Coore, Ben Crenshaw", "year": "Multiple", "comment": "Gets better every time I play it. Vibiest course on property.", "lat": 43.1187, "lng": -124.4087}, {"routing": 7.0, "history": 7.0, "memories": 8.5, "value": 7.0, "vibes": 9.0, "visuals": 8.0, "bonus": 0, "adj_score": 75.25, "tier": "1", "rank": 26, "name": "Tobacco Road", "city": "Sanford", "state": "NC", "world": "U.S.", "access": "Public", "designer": "Mike Stranz", "year": "2021", "comment": "Haters can go pound sand. This place is dope.", "lat": 35.4799, "lng": -79.1803}, {"routing": 8.0, "history": 7.5, "memories": 6.5, "value": 5.0, "vibes": 8.0, "visuals": 8.0, "bonus": 2.0, "adj_score": 75.0, "tier": "1", "rank": 27, "name": "Lake Merced Golf Club", "city": "Daly City", "state": "CA", "world": "U.S.", "access": "Private", "designer": "Willie Lock, Alistair MacKenzie, Gil Hanse", "year": "Multiple", "comment": "Was 32nd prior to restoration. It's shockingly good post-restoration", "lat": 37.6879, "lng": -122.4702}, {"routing": 7.5, "history": 5.5, "memories": 7.0, "value": 7.0, "vibes": 8.25, "visuals": 10.0, "bonus": 1.0, "adj_score": 74.13, "tier": "1", "rank": 28, "name": "Tralee Golf Club", "city": "Tralee", "state": "IR", "world": "World", "access": "Public", "designer": "Arnold Palmer", "year": "2023", "comment": "Huge suprise and the front nine is excellent too. Back nine is a video game, but in a good way.", "lat": 52.2713, "lng": -9.7016}, {"routing": 7.0, "history": 5.0, "memories": 8.0, "value": 7.0, "vibes": 9.0, "visuals": 9.0, "bonus": 1.0, "adj_score": 74.0, "tier": "1", "rank": 29, "name": "Bandon Dunes", "city": "Bandon", "state": "OR", "world": "U.S.", "access": "Public", "designer": "David McLay Kidd", "year": "Multiple", "comment": "As with all courses 'on property'ranking between this and others is always subject to change.", "lat": 43.1187, "lng": -124.4087}, {"routing": 7.0, "history": 8.0, "memories": 7.75, "value": 4.0, "vibes": 8.0, "visuals": 7.0, "bonus": 2.0, "adj_score": 73.63, "tier": "1", "rank": 30, "name": "Pinehurst  No. 4", "city": "Pinehurst", "state": "NC", "world": "U.S.", "access": "Public", "designer": "Donald Ross, Gil Hanse", "year": "Multiple", "comment": "It's not as \"good\" as Pinehurst 2, but it's more fun for sure.", "lat": 35.1954, "lng": -79.4695}, {"routing": 8.0, "history": 2.0, "memories": 9.0, "value": 8.5, "vibes": 9.25, "visuals": 9.0, "bonus": 0, "adj_score": 73.13, "tier": "1", "rank": 31, "name": "Pinehurst No. 10", "city": "Pinehurst", "state": "NC", "world": "U.S.", "access": "Public", "designer": "Tom Doak", "year": "2024", "comment": "A TREMENDOUS addition to Pinehurst, a tough walk and challenges everywhere. Should only improve over time.", "lat": 35.1954, "lng": -79.4695}, {"routing": 8.0, "history": 8.0, "memories": 7.0, "value": 7.0, "vibes": 7.0, "visuals": 7.0, "bonus": 2.0, "adj_score": 72.5, "tier": "1", "rank": 32, "name": "Co. Sligo (Rosses Point)", "city": "Rosses Point", "state": "IR", "world": "World", "access": "Public", "designer": "George Combe, Harry Colt, Pat Ruddy", "year": "2023", "comment": "A splash of more Scottish links with its own Irish dunes as well (and a river/burn that winds through the course). REALLY good, so many great holes, fun routing", "lat": 54.3064, "lng": -8.5694}, {"routing": 8.5, "history": 4.0, "memories": 7.0, "value": 4.0, "vibes": 6.75, "visuals": 10.0, "bonus": 2.0, "adj_score": 71.63, "tier": "1", "rank": 33, "name": "Kingsbarns Golf Links", "city": "St. Andrews", "state": "SCOT", "world": "World", "access": "Public", "designer": "Kyle Phillips", "year": "2018", "comment": "So expensive but every hole is a postcard.", "lat": 56.3398, "lng": -2.7967}, {"routing": 6.75, "history": 7.0, "memories": 8.0, "value": 7.0, "vibes": 10.0, "visuals": 4.0, "bonus": 1.0, "adj_score": 71.38, "tier": "1", "rank": 34, "name": "The Golf House Club (Elie)", "city": "Elie", "state": "SCOT", "world": "World", "access": "Public", "designer": "Old Tom Morris", "year": "2018", "comment": "Easily the Scottish course I played that I'd love to be my home course.", "lat": 56.1834, "lng": -2.8287}, {"routing": 7.25, "history": 6.0, "memories": 8.5, "value": 6.0, "vibes": 5.5, "visuals": 9.75, "bonus": 3.0, "adj_score": 71.25, "tier": "1", "rank": 35, "name": "Whistling Straits (Straits)", "city": "Kohler", "state": "WI", "world": "U.S.", "access": "Public", "designer": "Pete Dye", "year": "2022", "comment": "Wildly hard, unbelievably gorgeous, and a tough walk. What an experience.", "lat": 43.7386, "lng": -87.7826}, {"routing": 8.0, "history": 8.0, "memories": 6.0, "value": 3.0, "vibes": 7.0, "visuals": 7.0, "bonus": 2.0, "adj_score": 71.0, "tier": "1", "rank": 36, "name": "San Francisco GC", "city": "San Francisco", "state": "CA", "world": "U.S.", "access": "Private", "designer": "A.W. Tillinghast, Tom Doak", "year": "2024", "comment": "Really great routing and walk, a bit more understated than LMCC which pops more. Still very fun to play, amazing old clubhouse, vibes are a bit too old money", "lat": 37.7749, "lng": -122.4194}, {"routing": 7.0, "history": 7.0, "memories": 8.0, "value": 6.0, "vibes": 7.0, "visuals": 7.0, "bonus": 1.0, "adj_score": 69.0, "tier": "1", "rank": 37, "name": "Spyglass Hill", "city": "Monterey", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Trent Jones Sr.", "year": "Multiple", "comment": "Very hard and just unbelievable. If they flipped the nines, others would rate it even higher.", "lat": 36.6002, "lng": -121.8947}, {"routing": 8.5, "history": 3.0, "memories": 7.0, "value": null, "vibes": 8.5, "visuals": 7.0, "bonus": 0, "adj_score": 68.0, "tier": "1", "rank": 38, "name": "Brambles", "city": "Middletown", "state": "CA", "world": "U.S.", "access": "Private", "designer": "Bill Coore, Ben Crenshaw", "year": "2025", "comment": "Somehow a course deep inland in the middle of nowhere plays like a Scottish links. Firm, fast and fantastic. Can't wait to play it again after it's grown in a bit.", "lat": 38.7499, "lng": -122.6152}, {"routing": 5.5, "history": 5.5, "memories": 6.0, "value": 4.0, "vibes": 8.25, "visuals": 8.25, "bonus": 2.0, "adj_score": 66.0, "tier": "1", "rank": 39, "name": "Ardglass", "city": "Ardglass", "state": "IR", "world": "World", "access": "Public", "designer": "Ken Kearney", "year": "2023", "comment": "Quirky and incredible views, with some of the more memorable holes we played in Ireland. Just complete fun.", "lat": 54.2676, "lng": -5.6044}, {"routing": 7.5, "history": 6.75, "memories": 6.5, "value": null, "vibes": 6.5, "visuals": 6.5, "bonus": 1.0, "adj_score": 65.63, "tier": "1", "rank": 40, "name": "Swinley Forest", "city": "Ascot", "state": "ENG", "world": "World", "access": "Public", "designer": "Harry Colt", "year": "2026", "comment": "Somehow understated, but very private and lush, but a short course in yardage that plays long, and you won't see a single home on the entire course (which is almost exclusively owned by the Crown). With only 200 members, most about 70 years old, it's as old school as it gets.", "lat": 51.4082, "lng": -0.667}, {"routing": 7.0, "history": 6.0, "memories": 5.0, "value": 4.0, "vibes": 7.0, "visuals": 8.0, "bonus": 2.0, "adj_score": 65.5, "tier": "1", "rank": 41, "name": "Portstewart (Strand)", "city": "Portstewart", "state": "NI", "world": "World", "access": "Public", "designer": "Des Griffen", "year": "2023", "comment": "It's not just that the back nine pales in comparison to the front, but that they're just okay. The front nine? All-world. Maybe not of THIS world.", "lat": 55.1883, "lng": -6.7181}, {"routing": 7.0, "history": 4.0, "memories": 6.0, "value": 5.0, "vibes": 8.0, "visuals": 7.75, "bonus": 1.0, "adj_score": 65.13, "tier": "1", "rank": 42, "name": "Sand Valley", "city": "Nekoosa", "state": "WI", "world": "U.S.", "access": "Public", "designer": "Bill Coore, Ben Crenshaw", "year": "2022", "comment": "Huge sweeping sand pits and a TON of natural elevation, and the wide open C&C layout I love", "lat": 44.3111, "lng": -89.9048}, {"routing": 6.0, "history": 4.0, "memories": 6.0, "value": 7.0, "vibes": 8.0, "visuals": 9.25, "bonus": 1.0, "adj_score": 64.88, "tier": "2", "rank": 43, "name": "Sheep Ranch", "city": "Bandon", "state": "OR", "world": "U.S.", "access": "Public", "designer": "Bill Coore, Ben Crenshaw", "year": "Multiple", "comment": "Some weaker holes, but some of the best views at Bandon and some bonkers great holes", "lat": 43.1187, "lng": -124.4087}, {"routing": 7.0, "history": 7.0, "memories": 7.0, "value": 6.0, "vibes": 8.0, "visuals": 4.0, "bonus": 0, "adj_score": 64.5, "tier": "2", "rank": 44, "name": "The Island Golf Club", "city": "Corballis", "state": "IR", "world": "World", "access": "Public", "designer": "Fred Hawtree, Eddie Hackett, Martin Hawtree", "year": "2023", "comment": "Played legitimately awful and still was in awe of how cool, fun and unique it is. Would play it all the time if I lived nearby", "lat": 53.43, "lng": -6.11}, {"routing": 6.0, "history": 4.0, "memories": 8.0, "value": 9.0, "vibes": 10.0, "visuals": 4.0, "bonus": 0, "adj_score": 64.0, "tier": "2", "rank": 45, "name": "Gearhart Golf Links", "city": "Gearhart", "state": "OR", "world": "U.S.", "access": "Public", "designer": "John Strawn, Jim Urbina, David Jacobsen", "year": "2022", "comment": "Maybe the highest course here that I could see playing as my regular course, day after day.", "lat": 46.0248, "lng": -123.9143}, {"routing": 7.0, "history": 6.75, "memories": 6.5, "value": null, "vibes": 6.5, "visuals": 6.5, "bonus": 0, "adj_score": 63.38, "tier": "2", "rank": 46, "name": "Royal Cinque Ports", "city": "Deal", "state": "ENG", "world": "World", "access": "Public", "designer": "James Braid, Guy Campbell", "year": "2026", "comment": "Quirky, some greens that have to be seen to be believed and a firm and fast routing, RCP is really fun and tough.", "lat": 51.2234, "lng": 1.4027}, {"routing": 7.0, "history": 7.0, "memories": 6.5, "value": null, "vibes": 6.5, "visuals": 6.0, "bonus": 0, "adj_score": 63.0, "tier": "2", "rank": 47, "name": "Burnham & Berrow Golf Club (Championship)", "city": "Burnham-on-Sea", "state": "ENG", "world": "World", "access": "Public", "designer": "Charles Gibson, Alistair MacKenzie", "year": "2026", "comment": "Quaint but stern test of golf, sneaky tough holes that will ask all the questions. Really fun course that would be excellent membership but tough enough to be an Open qualifier.", "lat": 51.2374, "lng": -2.9959}, {"routing": 6.0, "history": 6.0, "memories": 6.0, "value": 5.0, "vibes": 7.0, "visuals": 7.0, "bonus": 1.0, "adj_score": 62.0, "tier": "2", "rank": 48, "name": "Dooks Golf Club", "city": "Dooks", "state": "IR", "world": "World", "access": "Public", "designer": "Eddie Hackett, Martin Hawtree", "year": "2023", "comment": "Shockingly hard, but would be amazing to play frequently in different sets of conditions. Really fun routing and gorgeous location.", "lat": 52.1371, "lng": -9.8822}, {"routing": 7.25, "history": 8.0, "memories": 6.5, "value": 3.0, "vibes": 3.0, "visuals": 8.0, "bonus": 2.0, "adj_score": 61.38, "tier": "2", "rank": 49, "name": "Waterville Golf Links", "city": "Waterville", "state": "IR", "world": "World", "access": "Public", "designer": "Eddie Hackett, Tom Fazio", "year": "2023", "comment": "Wonderful, classy links course that feels a bit corporate - which doesn't detract from the fun, challenging course.", "lat": 51.8318, "lng": -10.1672}, {"routing": 7.0, "history": 1.0, "memories": 6.0, "value": 4.0, "vibes": 7.0, "visuals": 9.5, "bonus": 1.0, "adj_score": 60.75, "tier": "2", "rank": 50, "name": "Black Desert", "city": "Ivins", "state": "UT", "world": "U.S.", "access": "Public", "designer": "Tom Weiskopf", "year": "Multiple", "comment": "A grower, it's possible this gets even better over time. Just immaculate, scenic and challenging - but super playable.", "lat": 37.168, "lng": -113.6808}, {"routing": 6.0, "history": 6.0, "memories": 6.0, "value": 6.0, "vibes": 6.5, "visuals": 6.5, "bonus": 0, "adj_score": 59.0, "tier": "2", "rank": 51, "name": "Mammoth Dunes", "city": "Nekoosa", "state": "WI", "world": "U.S.", "access": "Public", "designer": "David McLay Kidd", "year": "2022", "comment": "If it's not as good as Sand Hills, it's probably more fun and unique for sure.", "lat": 44.3111, "lng": -89.9048}, {"routing": 7.0, "history": 2.5, "memories": 6.0, "value": 4.0, "vibes": 6.5, "visuals": 6.25, "bonus": 2.0, "adj_score": 57.88, "tier": "2", "rank": 52, "name": "Castle Stuart (Cabot Highlands)", "city": "Dalcross", "state": "SCOT", "world": "World", "access": "Public", "designer": "Gil Hanse", "year": "2018", "comment": "Now Cabot Highlands. Really fun with some epic holes - was the first Scottish golf course I ever played.", "lat": 57.5437, "lng": -4.0499}, {"routing": 6.75, "history": 5.5, "memories": 5.5, "value": null, "vibes": 6.0, "visuals": 6.0, "bonus": 0, "adj_score": 57.38, "tier": "2", "rank": 53, "name": "St. George's Hill (Red and Blue)", "city": "Surrey", "state": "ENG", "world": "World", "access": "Public", "designer": "Harry Colt", "year": "2026", "comment": "A tough walk, with oddly a lot of car traffic driving through (shades of Chabot, but with McLarens and Ferrari's) - it's really well done, very tough and a world-class clubhouse.", "lat": 51.3148, "lng": -0.3559}, {"routing": 6.0, "history": 6.5, "memories": 6.0, "value": null, "vibes": 6.0, "visuals": 5.5, "bonus": 0, "adj_score": 57.0, "tier": "2", "rank": 54, "name": "Walton Heath (Old)", "city": "Tadworth", "state": "ENG", "world": "World", "access": "Public", "designer": "Herbert Fowler", "year": "2026", "comment": "Wide open, but heath will get you. It was maybe hard to appreciate the architecture given the misty rain and that we couldn't see the holes unfold as much but very fun to play and would be great to play a lot.", "lat": 51.2917, "lng": -0.2375}, {"routing": 6.0, "history": 8.0, "memories": 6.0, "value": 4.0, "vibes": 4.0, "visuals": 6.0, "bonus": 2.0, "adj_score": 57.0, "tier": "2", "rank": 55, "name": "Portmarnock Golf Club", "city": "Portmarnock", "state": "IR", "world": "World", "access": "Public", "designer": "William Pickerman", "year": "2023", "comment": "Classy, almost Scottish test of golf with a touch of Ireland. Would be an amazing Open venue.", "lat": 53.4216, "lng": -6.1364}, {"routing": 6.0, "history": 4.0, "memories": 6.0, "value": 6.0, "vibes": 6.0, "visuals": 7.25, "bonus": 1.0, "adj_score": 56.88, "tier": "2", "rank": 56, "name": "Enniscrone", "city": "Enniscrone", "state": "IR", "world": "World", "access": "Public", "designer": "Eddie Hackett", "year": "2023", "comment": "In fairness, I think it got a bit lost in the shuffle for me. On its own, world class dunes and some of the best holes. While 17 might be too hard, 16 and 18 rule.", "lat": 54.2162, "lng": -9.0991}, {"routing": 6.5, "history": 6.5, "memories": 6.0, "value": 6.0, "vibes": 6.5, "visuals": 3.0, "bonus": 1.0, "adj_score": 56.75, "tier": "2", "rank": 57, "name": "Mid Pines", "city": "Pinehurst", "state": "NC", "world": "U.S.", "access": "Public", "designer": "Donald Ross, Kyle Franz", "year": "2021", "comment": "I'd probably move this up with another play. Felt a bit scruffy and more local than Pine Needles which on a daily basis would be nicer, but less special as a tourist.", "lat": 35.1954, "lng": -79.4695}, {"routing": 6.0, "history": 3.0, "memories": 6.0, "value": 4.0, "vibes": 7.0, "visuals": 6.25, "bonus": 1.0, "adj_score": 56.38, "tier": "2", "rank": 58, "name": "Astoria CC", "city": "Astoria", "state": "OR", "world": "U.S.", "access": "Private", "designer": "Charles Halderman, George Junor", "year": "2022", "comment": "Would love to play in the summer, where the half pipe fairways would be even more usable and fun", "lat": 46.1879, "lng": -123.8313}, {"routing": 6.0, "history": 2.0, "memories": 5.0, "value": 5.0, "vibes": 7.0, "visuals": 8.0, "bonus": 1.0, "adj_score": 56.0, "tier": "2", "rank": 59, "name": "Sand Hollow (Championship)", "city": "Hurricane", "state": "UT", "world": "U.S.", "access": "Public", "designer": "John Fought, Andy Staples", "year": "2024", "comment": "Front nine is fun but the back nine is where it gets a bump in ratings. Next time we need to play a bit farther back to play the relevant tees on some holes.", "lat": 37.1753, "lng": -113.2899}, {"routing": 7.5, "history": 4.0, "memories": 4.0, "value": null, "vibes": 6.0, "visuals": 6.5, "bonus": 0, "adj_score": 55.5, "tier": "2", "rank": 60, "name": "We-Ko-Pa (Saugaro)", "city": "Fort McDowell", "state": "AZ", "world": "U.S.", "access": "Public", "designer": "Bill Coore, Ben Crenshaw", "year": "2024", "comment": "Unreal routing, a great mix of long holes (600+ yard par-5, 490 par-4) and short par-4s, etc. Very playable and gorgeous.", "lat": 33.598, "lng": -111.6468}, {"routing": 5.5, "history": 4.0, "memories": 4.0, "value": 7.0, "vibes": 8.5, "visuals": 5.0, "bonus": 1.0, "adj_score": 55.5, "tier": "2", "rank": 61, "name": "Poppy Hills", "city": "Monterey", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Trent Jones Jr", "year": "Multiple", "comment": "Updates over the last ten years have made it low key one of the best courses in Monterey.", "lat": 36.6002, "lng": -121.8947}, {"routing": 6.0, "history": 4.0, "memories": 6.0, "value": 6.0, "vibes": 6.75, "visuals": 5.0, "bonus": 1.0, "adj_score": 55.38, "tier": "2", "rank": 62, "name": "Caledonia", "city": "Pawleys Island", "state": "SC", "world": "U.S.", "access": "Public", "designer": "Mike Stranz", "year": "2024", "comment": "Tighter than most courses I like, the vibes are just so good and it's such a solid test of golf. Stranz's first design isn't crazy but it's got his mark on it for sure.", "lat": 33.4282, "lng": -79.1256}, {"routing": 6.0, "history": 6.0, "memories": 5.5, "value": null, "vibes": 5.5, "visuals": 6.0, "bonus": 0, "adj_score": 55.0, "tier": "2", "rank": 63, "name": "Pennard Golf Club", "city": "Swansea", "state": "WALES", "world": "World", "access": "Public", "designer": "James Braid", "year": "2026", "comment": "Somewhat psychotic routing where you hit over prior holes, and the 17th hole you hit blind shots over 100 yard gorse patches, etc. So many blind shots, a bit too many, but it's FUN and some insane views. A tougher walk than videos show.", "lat": 51.6214, "lng": -3.9436}, {"routing": 7.25, "history": 3.5, "memories": 4.0, "value": 3.0, "vibes": 5.0, "visuals": 8.0, "bonus": 1.0, "adj_score": 54.88, "tier": "2", "rank": 64, "name": "Streamsong Red", "city": "Streamsong", "state": "FL", "world": "U.S.", "access": "Public", "designer": "Bill Coore, Ben Crenshaw", "year": "2019", "comment": "Maybe the hardest on property, but the views are unparalelled and it sticks with me.", "lat": 27.7164, "lng": -81.7082}, {"routing": 5.5, "history": 6.5, "memories": 5.0, "value": null, "vibes": 5.5, "visuals": 5.5, "bonus": 0, "adj_score": 53.0, "tier": "2", "rank": 65, "name": "Royal Portrush (Valley)", "city": "Portrush", "state": "NI", "world": "World", "access": "Public", "designer": "Harry Colt", "year": "2023", "comment": "Pales to its bigger brother but is really solid and also being redesigned and spruced up.", "lat": 55.2059, "lng": -6.6601}, {"routing": 5.5, "history": 5.0, "memories": 6.0, "value": 4.0, "vibes": 5.0, "visuals": 6.0, "bonus": 1.0, "adj_score": 52.75, "tier": "2", "rank": 66, "name": "Whistling Straits (Irish)", "city": "Kohler", "state": "WI", "world": "U.S.", "access": "Public", "designer": "Pete Dye", "year": "2022", "comment": "The last hole is genuinely bad, which keeps it in this tier instead of one above.", "lat": 43.7386, "lng": -87.7826}, {"routing": 6.0, "history": 3.0, "memories": 4.0, "value": 6.0, "vibes": 8.0, "visuals": 4.0, "bonus": 1.0, "adj_score": 52.5, "tier": "2", "rank": 67, "name": "Narin & Portnoo", "city": "Portnoo", "state": "IR", "world": "World", "access": "Public", "designer": "Gil Hanse", "year": "2023", "comment": "Would be an all-world course to belong to. Quirky links course that feels unique, playable and local. Great clubhouse restaurant, too", "lat": 54.6475, "lng": -8.4586}, {"routing": 6.25, "history": 4.0, "memories": 6.5, "value": 5.0, "vibes": 5.0, "visuals": 5.0, "bonus": 1.0, "adj_score": 52.38, "tier": "2", "rank": 68, "name": "True Blue", "city": "Pawleys Island", "state": "SC", "world": "U.S.", "access": "Public", "designer": "Mike Stranz", "year": "2024", "comment": "So much water, but so much fun.", "lat": 33.4282, "lng": -79.1256}, {"routing": 4.0, "history": 4.0, "memories": 3.0, "value": null, "vibes": 10.0, "visuals": 4.5, "bonus": 0, "adj_score": 52.25, "tier": "2", "rank": 69, "name": "Northwood GC", "city": "Monte Rio", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Alistair MacKenzie", "year": "Multiple", "comment": "Maybe the only nine holer on here (but you go around twice) but it deserves to be ranked. Vibiest course on the list? Took points off for nine holes", "lat": 38.4671, "lng": -123.0069}, {"routing": 6.0, "history": 2.5, "memories": 4.0, "value": 8.0, "vibes": 7.0, "visuals": 6.0, "bonus": 1.0, "adj_score": 52.25, "tier": "2", "rank": 70, "name": "Rustic Canyon", "city": "Moorpark", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Gil Hanse", "year": "2020", "comment": "Played it the day before Covid shutdown. Such a fun course, absolutely will have to play again.", "lat": 34.2856, "lng": -118.882}, {"routing": 7.0, "history": 7.5, "memories": 4.0, "value": null, "vibes": 3.0, "visuals": 6.5, "bonus": 0, "adj_score": 52.0, "tier": "2", "rank": 71, "name": "Claremont CC", "city": "Claremont", "state": "CA", "world": "U.S.", "access": "Private", "designer": "Alistair MacKenzie", "year": "2021", "comment": "Tight, and a bit stuffy, but some great holes and felt lucky to be invited. Got stuck in a MacKenzie bunker for what seemed like hours.", "lat": 34.0967, "lng": -117.7198}, {"routing": 6.5, "history": 5.5, "memories": 5.0, "value": null, "vibes": 5.0, "visuals": 5.0, "bonus": 0, "adj_score": 52.0, "tier": "2", "rank": 72, "name": "Prince's Golf Club (Shores and Dunes)", "city": "Sandwich", "state": "ENG", "world": "World", "access": "Public", "designer": "Charles Hutchings, Percy Lucas", "year": "2026", "comment": "Nice, challenging sets of nines that border the sea. Feels like a familiar type of routing and holes but lacks the memorable hole or three that would push it higher up the list.", "lat": 51.274, "lng": 1.3376}, {"routing": 6.5, "history": 2.5, "memories": 4.5, "value": null, "vibes": 6.0, "visuals": 6.5, "bonus": 0, "adj_score": 51.5, "tier": "2", "rank": 73, "name": "Cabot Citrus Farms (Karoo)", "city": "Brooksville", "state": "FL", "world": "U.S.", "access": "Public", "designer": "Kyle Franz", "year": "2026", "comment": "A really cool walk, some amazing visuals. A sterner test but really memorable and fun.", "lat": 28.5553, "lng": -82.3879}, {"routing": 6.5, "history": 4.0, "memories": 5.0, "value": null, "vibes": 5.0, "visuals": 6.0, "bonus": 0, "adj_score": 51.25, "tier": "2", "rank": 74, "name": "Barton Creek (Crenshaw Cliffside)", "city": "Austin", "state": "TX", "world": "U.S.", "access": "Public", "designer": "Bill Coore, Ben Crenshaw", "year": "2025", "comment": "Tons of contours in fairways and greens to allow for a lot of fun (and lucky) shots. Kind of a wonky routing with 2 and 18 so close, but really fun.", "lat": 30.2672, "lng": -97.7431}, {"routing": 5.0, "history": 4.0, "memories": 5.0, "value": 5.0, "vibes": 5.0, "visuals": 7.0, "bonus": 2.0, "adj_score": 51.0, "tier": "2", "rank": 75, "name": "Torrey Pines (South)", "city": "La Jolla", "state": "CA", "world": "U.S.", "access": "Public", "designer": "William Francis Bell", "year": "2018", "comment": "Too many straight holes with deep rough and elevated by its history and cliffside holes. Worth playing but with wind it can be less than fun", "lat": 32.8328, "lng": -117.2713}, {"routing": 6.0, "history": 2.5, "memories": 6.5, "value": null, "vibes": 3.0, "visuals": 10.0, "bonus": 0, "adj_score": 51.0, "tier": "2", "rank": 76, "name": "Old Head", "city": "Kinsale", "state": "IR", "world": "World", "access": "Public", "designer": "Ron Kirby", "year": "2023", "comment": "It is not a links. But it might be the most scenic course I've ever played. Very toney and stuffy, but very much worth playing.", "lat": 51.7062, "lng": -8.5217}, {"routing": 6.0, "history": 2.5, "memories": 5.0, "value": null, "vibes": 6.25, "visuals": 6.0, "bonus": 0, "adj_score": 50.88, "tier": "2", "rank": 77, "name": "Cabot Citrus Farms (Roost)", "city": "Brooksville", "state": "FL", "world": "U.S.", "access": "Public", "designer": "Kyle Franz, Ran Morrissett", "year": "2026", "comment": "Perhaps more fun than Karoo, but also really solid in its own right if maybe not quite the level of Karoo.", "lat": 28.5553, "lng": -82.3879}, {"routing": 6.0, "history": 4.0, "memories": 5.0, "value": null, "vibes": 5.0, "visuals": 6.5, "bonus": 0, "adj_score": 50.75, "tier": "2", "rank": 78, "name": "Barton Creek (Fazio Canyons)", "city": "Austin", "state": "TX", "world": "U.S.", "access": "Public", "designer": "Tom Fazio", "year": "2025", "comment": "The most scenic of the four courses, for sure the consensus favorite. A really, really fun layout and gorgeous as well.", "lat": 30.2672, "lng": -97.7431}, {"routing": 5.5, "history": 4.5, "memories": 5.0, "value": null, "vibes": 5.0, "visuals": 6.0, "bonus": 1.0, "adj_score": 50.5, "tier": "2", "rank": 79, "name": "PGA West (Stadium)", "city": "Palm Springs", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Pete Dye", "year": "Pre-2017", "comment": "Once I go back and play from the correct tees, this well may rise in the rankings", "lat": 33.8303, "lng": -116.5453}, {"routing": 6.0, "history": 6.5, "memories": 4.5, "value": null, "vibes": 4.5, "visuals": 5.0, "bonus": 0, "adj_score": 50.25, "tier": "2", "rank": 80, "name": "Green Hills CC", "city": "Millbrae", "state": "CA", "world": "U.S.", "access": "Private", "designer": "Alistair MacKenzie", "year": "2022", "comment": "Played it in damp, soggy conditions and probably plays a lot better when its firmer.", "lat": 37.5985, "lng": -122.3869}, {"routing": 5.0, "history": 4.5, "memories": 4.0, "value": null, "vibes": 6.0, "visuals": 6.0, "bonus": 1.0, "adj_score": 50.25, "tier": "2", "rank": 81, "name": "Torrey Pines (North)", "city": "La Jolla", "state": "CA", "world": "U.S.", "access": "Public", "designer": "William Francis Bell", "year": "Pre-2017", "comment": "More fun than the South. Was renovated since I've played it and purportedly even better now.", "lat": 32.8328, "lng": -117.2713}, {"routing": 6.25, "history": 3.0, "memories": 4.0, "value": 4.0, "vibes": 5.0, "visuals": 7.0, "bonus": 1.0, "adj_score": 50.13, "tier": "2", "rank": 82, "name": "Streamsong Blue", "city": "Streamsong", "state": "FL", "world": "U.S.", "access": "Public", "designer": "Tom Doak", "year": "2019", "comment": "For me it was the easiest of the three courses, and the best to start with as Red and Black expand on what makes Blue fun. But a really fun course \"in its own right.\"", "lat": 27.7164, "lng": -81.7082}, {"routing": 5.0, "history": 3.0, "memories": 6.0, "value": 6.0, "vibes": 5.0, "visuals": 7.0, "bonus": 1.0, "adj_score": 50.0, "tier": "2", "rank": 83, "name": "St Michaels", "city": "Sydney", "state": "AU", "world": "World", "access": "Public", "designer": "Michael Moran", "year": "2017", "comment": "Scruffy but really fun, just south of New South Wales. An amazing sandbelt/links public course", "lat": -33.8688, "lng": 151.2093}, {"routing": 4.0, "history": 5.0, "memories": 4.5, "value": 4.0, "vibes": 6.0, "visuals": 6.5, "bonus": 1.0, "adj_score": 50.0, "tier": "2", "rank": 84, "name": "The Links at Spanish Bay", "city": "Monterey", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Trent Jones Jr", "year": "Multiple", "comment": "It gets way too much flak for how good most of it is, but there are at least one or two genuinely bad holes and one is 17, which is a bummer.", "lat": 36.6002, "lng": -121.8947}, {"routing": 6.25, "history": 4.0, "memories": 4.5, "value": null, "vibes": 5.0, "visuals": 6.0, "bonus": 0, "adj_score": 49.88, "tier": "3", "rank": 85, "name": "The Quarry", "city": "San Antonio", "state": "TX", "world": "U.S.", "access": "Public", "designer": "Keith Foster", "year": "2025", "comment": "Really cool back nine which is literally cut into a quarry. The front nine might not look as novel but is really fun with some tough holes to boot. Really fun day of golf.", "lat": 29.4241, "lng": -98.4936}, {"routing": 5.0, "history": 6.0, "memories": 5.0, "value": 5.0, "vibes": 5.5, "visuals": 4.0, "bonus": 1.0, "adj_score": 49.75, "tier": "3", "rank": 86, "name": "Pine Needles", "city": "Pinehurst", "state": "NC", "world": "U.S.", "access": "Public", "designer": "Donald Ross, Kyle Franz", "year": "2021", "comment": "I don't remember enough holes, but I know I really liked it, a great complement to Mid Pines across the street, but a tougher test of golf", "lat": 35.1954, "lng": -79.4695}, {"routing": 5.5, "history": 3.0, "memories": 5.0, "value": 5.0, "vibes": 5.0, "visuals": 7.0, "bonus": 1.0, "adj_score": 49.75, "tier": "3", "rank": 87, "name": "Half Moon Bay (Ocean)", "city": "Half Moon Bay", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Arthur Hills", "year": "Multiple", "comment": "It's honestly probably the best public course in the \"Bay Area\" even if it's not that close. Amazing seaside holes and just an open \"links-esque\" vibe throughout.", "lat": 37.4636, "lng": -122.4286}, {"routing": 6.0, "history": 3.0, "memories": 5.0, "value": 6.0, "vibes": 6.75, "visuals": 3.0, "bonus": 1.0, "adj_score": 49.38, "tier": "3", "rank": 88, "name": "CommonGround", "city": "Aurora", "state": "CO", "world": "U.S.", "access": "Public", "designer": "Tom Doak", "year": "2023", "comment": "An immediate \"play every day\" gem in Denver. It's not crazy or unique in any way but there are so many clever holes and it feels fresh throughout, for like $50.", "lat": 39.7294, "lng": -104.8319}, {"routing": 5.0, "history": 5.5, "memories": 5.0, "value": 5.0, "vibes": 5.0, "visuals": 5.0, "bonus": 1.0, "adj_score": 49.25, "tier": "3", "rank": 89, "name": "Olympic Club (Ocean)", "city": "San Francisco", "state": "CA", "world": "U.S.", "access": "Private", "designer": "Willie Watson, Sam Whiting. Tom Weiskopf", "year": "2022", "comment": "Perhaps not the test Lake appears to be, but really fun and gettable holes from the correct tees.", "lat": 37.7749, "lng": -122.4194}, {"routing": 5.5, "history": 4.0, "memories": 5.0, "value": null, "vibes": 5.5, "visuals": 5.5, "bonus": 0, "adj_score": 49.25, "tier": "3", "rank": 90, "name": "Conestoga Golf Club", "city": "Mesquite", "state": "NV", "world": "U.S.", "access": "Public", "designer": "Gary Panks", "year": "2026", "comment": "Scenery (including bouldered rock work we couldn't stop talking about) it is well manicured with a lot of great holes. Too many similar distances on par-3's.", "lat": 36.8057, "lng": -114.0671}, {"routing": 4.0, "history": 3.5, "memories": 6.0, "value": 6.0, "vibes": 4.5, "visuals": 9.0, "bonus": 0, "adj_score": 49.0, "tier": "3", "rank": 91, "name": "Royal Hawaiian GC", "city": "Oahu", "state": "HI", "world": "U.S.", "access": "Public", "designer": "Pete Dye, Greg Norman", "year": "2022", "comment": "It's Jurassic Park. Also super hard and tight. Pete Dye (and Greg Norman afterwards) made it a new kind of hard, but it's unlike ANYWHERE else I've played. Initially ranked it quite high for the unique charm, but upon further reflection, just being different doesn't make it great. Still, it's a major \"must play\" recommendation", "lat": 21.3069, "lng": -157.8583}, {"routing": 4.0, "history": 2.0, "memories": 5.0, "value": 3.0, "vibes": 5.0, "visuals": 10.0, "bonus": 1.0, "adj_score": 49.0, "tier": "3", "rank": 92, "name": "Wolf Creek", "city": "Mesquite", "state": "NV", "world": "U.S.", "access": "Public", "designer": "Gary Panks", "year": "2024", "comment": "A true videogame golf course, it tests ONE thing - can you hit it far off an elevated tee - but the views are literally out of this world.", "lat": 36.8057, "lng": -114.0671}, {"routing": 6.5, "history": 5.5, "memories": 5.0, "value": 4.0, "vibes": 4.0, "visuals": 4.0, "bonus": 1.0, "adj_score": 49.0, "tier": "3", "rank": 93, "name": "Stanford GC", "city": "Palo Alto", "state": "CA", "world": "U.S.", "access": "Private", "designer": "George C. Thomas, Billy Bell Jr", "year": "2022", "comment": "The rough had been mowed which made it easier, but a really good course that with repeated play would be quite fun. Great par-3's.", "lat": 37.4419, "lng": -122.143}, {"routing": 6.5, "history": 4.0, "memories": 3.5, "value": null, "vibes": 5.5, "visuals": 5.0, "bonus": 0, "adj_score": 48.75, "tier": "3", "rank": 94, "name": "Poppy Ridge (New)", "city": "Pleasanton", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Jay Blasi", "year": "2025", "comment": "Will be great to re-evaluate once things are grown in. For now, it plays like a links it's so firm and fast. With wind, it's much harder, but it's always fair and the greens are true.", "lat": 37.6624, "lng": -121.8747}, {"routing": 6.0, "history": 2.5, "memories": 5.0, "value": null, "vibes": 5.5, "visuals": 5.5, "bonus": 0, "adj_score": 48.25, "tier": "3", "rank": 95, "name": "Copper Rock", "city": "Hurricane", "state": "UT", "world": "U.S.", "access": "Public", "designer": "Gordon Zitting", "year": "2026", "comment": "Really fun, well manicured course with some amazing views. Trouble makes it a tighter course but playable for sure.", "lat": 37.1753, "lng": -113.2899}, {"routing": 5.5, "history": 6.0, "memories": 4.0, "value": 4.5, "vibes": 6.0, "visuals": 3.0, "bonus": 0, "adj_score": 48.25, "tier": "3", "rank": 96, "name": "Pinehurst No. 3", "city": "Pinehurst", "state": "NC", "world": "U.S.", "access": "Public", "designer": "Donald Ross", "year": "2024", "comment": "It's short, but also not in terrific shape (when I played) but really fun. A great locals course.", "lat": 35.1954, "lng": -79.4695}, {"routing": 6.0, "history": 2.0, "memories": 4.5, "value": 3.0, "vibes": 6.0, "visuals": 5.0, "bonus": 1.0, "adj_score": 48.25, "tier": "3", "rank": 97, "name": "Streamsong Black", "city": "Streamsong", "state": "FL", "world": "U.S.", "access": "Public", "designer": "Gil Hanse", "year": "2019", "comment": "A course I feel like I was supposed to like more. CRAZY greens, to say the very least.", "lat": 27.7164, "lng": -81.7082}, {"routing": 5.5, "history": 5.0, "memories": 5.0, "value": null, "vibes": 5.0, "visuals": 4.5, "bonus": 0, "adj_score": 48.0, "tier": "3", "rank": 98, "name": "Soule Park", "city": "Ojai", "state": "CA", "world": "U.S.", "access": "Public", "designer": "William Francis Bell, Gil Hanse", "year": "2020", "comment": "Really fun, a bit soggy when I played it. Incredible bargain and want to play it again very much.", "lat": 34.448, "lng": -119.243}, {"routing": 3.0, "history": 2.0, "memories": 7.0, "value": 7.0, "vibes": 6.0, "visuals": 7.25, "bonus": 1.0, "adj_score": 47.88, "tier": "3", "rank": 99, "name": "Indian Wells (Celebrity)", "city": "Palm Springs", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Clive Clark", "year": "Pre-2017", "comment": "I enjoyed it as much as any course in Palm Springs. Have heard less than great things from reviews since.", "lat": 33.8303, "lng": -116.5453}, {"routing": 4.5, "history": 6.0, "memories": 5.0, "value": null, "vibes": 4.5, "visuals": 4.5, "bonus": 2.0, "adj_score": 47.75, "tier": "3", "rank": 100, "name": "TPC Harding Park", "city": "San Francisco", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Willie Watson and Sam Whiting", "year": "Multiple", "comment": "Acknowledge that the lower ranking is from playing it so often pre-renovation, and seeing the old course in it. But it's also not interesting enough, with a few great holes. HOLE IN ONE!!", "lat": 37.7749, "lng": -122.4194}, {"routing": 6.5, "history": 3.0, "memories": 5.5, "value": null, "vibes": 5.0, "visuals": 4.0, "bonus": 0, "adj_score": 47.5, "tier": "3", "rank": 101, "name": "Baylands", "city": "Palo Alto", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Forrest Richardson", "year": "Multiple", "comment": "Top 2 public courses in the Bay Area. Serious test of golf.", "lat": 37.4419, "lng": -122.143}, {"routing": 4.5, "history": 3.0, "memories": 5.5, "value": null, "vibes": 6.75, "visuals": 4.0, "bonus": 0, "adj_score": 46.88, "tier": "3", "rank": 102, "name": "Pacific Grove", "city": "Monterey", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Jack Neville", "year": "Multiple", "comment": "Really fun and great value. Front nine is quirky, back nine is awesome. So hard to rank given the disparity between the nines.", "lat": 36.6002, "lng": -121.8947}, {"routing": 5.0, "history": 4.0, "memories": 5.0, "value": null, "vibes": 5.0, "visuals": 5.5, "bonus": 0, "adj_score": 46.75, "tier": "3", "rank": 103, "name": "Barton Creek (Fazio Foothills)", "city": "Austin", "state": "TX", "world": "U.S.", "access": "Public", "designer": "Tom Fazio", "year": "2025", "comment": "Doesn't compare to Canyons but still really fun - though the 18th (famous for it's \"cave bunker\" that really isn't in play) is fairly silly.", "lat": 30.2672, "lng": -97.7431}, {"routing": 5.5, "history": 5.0, "memories": 4.5, "value": null, "vibes": 4.5, "visuals": 5.0, "bonus": 0, "adj_score": 46.75, "tier": "3", "rank": 104, "name": "Saunton (East)", "city": "North Devon", "state": "ENG", "world": "World", "access": "Public", "designer": "Herbert Fowler,  C. K. Cotton", "year": "2026", "comment": "Plays long, and is scenic though it stays away from the water despite being a links. The perched greens make a bump-and-run approach seem unlikely but are still so severe and turtlebacked that wedges rarely stick. It's hard to understand how to get approach shots to get anywhere close to a flag especially when they are tucked close to an edge. Ultimately, it often felt unfair without a way to play it smartly, at least for a retail golfer. A solid, strong golf course, but not ultimately the most fun.", "lat": 51.2143, "lng": -4.2017}, {"routing": 6.0, "history": 4.0, "memories": 4.0, "value": 4.0, "vibes": 4.0, "visuals": 5.0, "bonus": 2.0, "adj_score": 46.5, "tier": "3", "rank": 105, "name": "Ballyliffin (Glashedy)", "city": "Ballyliffin", "state": "NI", "world": "World", "access": "Public", "designer": "Pat Ruddy", "year": "2023", "comment": "We got a bit blown out to sea (the only 5-10 minutes I ever considered it was too rainy and windy to play was this afternoon) but a really solid, unique course.", "lat": 55.2929, "lng": -7.3942}, {"routing": 5.5, "history": 5.5, "memories": 4.0, "value": null, "vibes": 4.0, "visuals": 5.5, "bonus": 0, "adj_score": 46.25, "tier": "3", "rank": 106, "name": "Presidio GC", "city": "San Francisco", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Fowler & Simpson", "year": "Multiple", "comment": "Great when it's dry, somewhat miserable when it's damp or wet.", "lat": 37.7749, "lng": -122.4194}, {"routing": 5.0, "history": 4.0, "memories": 4.0, "value": null, "vibes": 5.0, "visuals": 6.0, "bonus": 0, "adj_score": 46.0, "tier": "3", "rank": 107, "name": "Wild Rock", "city": "Dells", "state": "WI", "world": "U.S.", "access": "Public", "designer": "Michael Hurdzan, Dana Fry", "year": "2022", "comment": "Really fun course in the Wisconsin Dells. Lots of elevation that doesn't play super tough but was also SUPER slow when we played it.", "lat": 43.6274, "lng": -89.7707}, {"routing": 5.5, "history": 4.0, "memories": 4.0, "value": null, "vibes": 4.5, "visuals": 6.0, "bonus": 0, "adj_score": 46.0, "tier": "3", "rank": 108, "name": "Paiute (Wolf)", "city": "Las Vegas", "state": "NV", "world": "U.S.", "access": "Public", "designer": "Pete Dye", "year": "2026", "comment": "My favorite of the Paiute courses, more challenging but more visually interesting too. Was insanely windy but a fun day.", "lat": 36.1699, "lng": -115.1398}, {"routing": 5.0, "history": 5.0, "memories": 4.5, "value": null, "vibes": 4.5, "visuals": 4.5, "bonus": 1.0, "adj_score": 45.75, "tier": "3", "rank": 109, "name": "La Cantera", "city": "San Antonio", "state": "TX", "world": "U.S.", "access": "Public", "designer": "Tom Weiskopf", "year": "2025", "comment": "Former home of the Valero. Good holes, but doesn't quite feel like a championship course. Plenty of very fun shots and generally in great shape.", "lat": 29.4241, "lng": -98.4936}, {"routing": 4.5, "history": 4.5, "memories": 4.0, "value": null, "vibes": 5.0, "visuals": 6.0, "bonus": 0, "adj_score": 45.5, "tier": "3", "rank": 110, "name": "The Links at Bodega Harbour", "city": "Bodega", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Trent Jones Jr", "year": "Multiple", "comment": "Maybe four or five holes that take it down a few notches but some amazing holes as well. Really fun day out, always.", "lat": 38.3327, "lng": -123.0494}, {"routing": 5.0, "history": 4.0, "memories": 4.5, "value": null, "vibes": 4.5, "visuals": 6.0, "bonus": 0, "adj_score": 45.5, "tier": "3", "rank": 111, "name": "Grizzly Ranch", "city": "Portola", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Cupp", "year": "2022", "comment": "Pure mountain golf. Really fun and quirky but also a real test.", "lat": 39.8107, "lng": -120.4697}, {"routing": 5.0, "history": 4.0, "memories": 4.0, "value": null, "vibes": 4.5, "visuals": 5.5, "bonus": 1.0, "adj_score": 45.0, "tier": "3", "rank": 112, "name": "Blackwolf Run (River)", "city": "Kohler", "state": "WI", "world": "U.S.", "access": "Public", "designer": "Pete Dye", "year": "2022", "comment": "Punitive, and the 9th hole remains the dumbest hole on the 'best' course i've played (Whistling Irish 18 is close.)", "lat": 43.7386, "lng": -87.7826}, {"routing": 5.5, "history": 4.0, "memories": 5.0, "value": null, "vibes": 4.0, "visuals": 5.0, "bonus": 0, "adj_score": 44.75, "tier": "3", "rank": 113, "name": "Cinnabar Hills", "city": "San Jose", "state": "CA", "world": "U.S.", "access": "Public", "designer": "John Harbottle III", "year": "2021", "comment": "Played two of the three nines. A bit hilly and some holes felt awkward but really nice course overall.", "lat": 37.3382, "lng": -121.8863}, {"routing": 4.5, "history": 4.5, "memories": 4.5, "value": null, "vibes": 5.0, "visuals": 5.0, "bonus": 0, "adj_score": 44.75, "tier": "3", "rank": 114, "name": "Mt. Woodson", "city": "San Diego", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Brian Curley, Lee Schmidt", "year": "Multiple", "comment": "Wild, gigantic boulders make it a much tighter course than feels comfy. But it's unique and worth playing and experiencing as it's not like much else", "lat": 32.7157, "lng": -117.1611}, {"routing": 5.0, "history": 4.0, "memories": 4.5, "value": null, "vibes": 5.0, "visuals": 4.5, "bonus": 0, "adj_score": 44.5, "tier": "3", "rank": 115, "name": "Olivas Links", "city": "Ventura", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Forrest Richardson", "year": "2020", "comment": "Would love to play this again, when it wasn't wet and damp. Really underrated and pretty \"links\" course with some gorgeous holes. Feels like a hidden gem.", "lat": 34.2746, "lng": -119.229}, {"routing": 3.5, "history": 4.5, "memories": 4.5, "value": null, "vibes": 5.0, "visuals": 5.5, "bonus": 1.0, "adj_score": 44.0, "tier": "3", "rank": 115, "name": "Ko Olina", "city": "Oahu", "state": "HI", "world": "U.S.", "access": "Public", "designer": "Ted Robinson", "year": "2022", "comment": "It's almost the definitive resort course, for better and worse. It's pretty, easy in spots and has a lot of decor that adds no real value but looks nice.", "lat": 21.3069, "lng": -157.8583}, {"routing": 5.0, "history": 4.5, "memories": 4.5, "value": null, "vibes": 4.5, "visuals": 4.5, "bonus": 0, "adj_score": 44.0, "tier": "3", "rank": 116, "name": "Sleepy Hollow (Ohio)", "city": "Brecksville", "state": "OH", "world": "U.S.", "access": "Public", "designer": "Stanley Thompson", "year": "2019", "comment": "If this course was private and maintained a bit better, it a) would have a different name because b) it would be much better known and ranked higher nationally. It's great.", "lat": 41.3145, "lng": -81.6268}, {"routing": 4.5, "history": 4.0, "memories": 4.5, "value": null, "vibes": 5.0, "visuals": 5.0, "bonus": 0, "adj_score": 44.0, "tier": "3", "rank": 117, "name": "Fossil Trace", "city": "Golden", "state": "CO", "world": "U.S.", "access": "Public", "designer": "Jim Engh", "year": "2023", "comment": "The front nine has some bad holes (along side a major highway with phone towers, etc.) and we played the back nine first, so finished on the bad stuff. Fun, but not special overall.", "lat": 39.7555, "lng": -105.2211}, {"routing": 6.0, "history": 3.0, "memories": 4.0, "value": 4.0, "vibes": 4.0, "visuals": 5.0, "bonus": 1.0, "adj_score": 44.0, "tier": "3", "rank": 118, "name": "Yocha Dehe", "city": "Brooks", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Brad Bell", "year": "Multiple", "comment": "When the weather is nice, it's top notch. In wet or excessively hot weather it can be a SLOG. At it's best, it's one of the better \"local\" courses.", "lat": 38.7949, "lng": -122.1233}, {"routing": 4.0, "history": 3.0, "memories": 5.0, "value": 5.0, "vibes": 5.0, "visuals": 5.0, "bonus": 1.0, "adj_score": 43.0, "tier": "3", "rank": 119, "name": "Southern Pines", "city": "Pinehurst", "state": "NC", "world": "U.S.", "access": "Public", "designer": "Donald Ross, Kyle Franz", "year": "2021", "comment": "Played pre-reno, but still showed so much promise. Word is that it's incredible now.", "lat": 35.1954, "lng": -79.4695}, {"routing": 4.5, "history": 4.0, "memories": 4.5, "value": null, "vibes": 4.5, "visuals": 4.5, "bonus": 1.0, "adj_score": 43.0, "tier": "3", "rank": 120, "name": "Pumpkin Ridge (Witch Hollow)", "city": "Portland", "state": "OR", "world": "U.S.", "access": "Private", "designer": "Robert Cupp", "year": "2022", "comment": "Really, really fun in a surprising way. Deceptively brutal rough and some tricky holes, but was a blast to play.", "lat": 45.5051, "lng": -122.675}, {"routing": 5.0, "history": 3.0, "memories": 4.5, "value": null, "vibes": 4.0, "visuals": 6.0, "bonus": 0, "adj_score": 42.75, "tier": "3", "rank": 121, "name": "The Boulders (South)", "city": "Scottsdale", "state": "AZ", "world": "U.S.", "access": "Public", "designer": "Jay Morrish", "year": "Pre-2017", "comment": "Don't remember any distinction between South and North, but liked them both!", "lat": 33.4942, "lng": -111.9261}, {"routing": 5.0, "history": 3.0, "memories": 4.5, "value": null, "vibes": 4.0, "visuals": 6.0, "bonus": 0, "adj_score": 42.75, "tier": "3", "rank": 122, "name": "The Boulders (North)", "city": "Scottsdale", "state": "AZ", "world": "U.S.", "access": "Public", "designer": "Jay Morrish", "year": "Pre-2017", "comment": "Don't remember any distinction between South and North, but liked them both!", "lat": 33.4942, "lng": -111.9261}, {"routing": 5.0, "history": 5.0, "memories": 5.0, "value": null, "vibes": 4.0, "visuals": 3.5, "bonus": 0, "adj_score": 42.75, "tier": "4", "rank": 123, "name": "Richmond Golf Club", "city": "Richmond", "state": "CA", "world": "U.S.", "access": "Private", "designer": "Pat J. Markovich", "year": "Multiple", "comment": "My home course.", "lat": 37.9358, "lng": -122.3478}, {"routing": 5.0, "history": 4.0, "memories": 4.0, "value": null, "vibes": 4.5, "visuals": 4.5, "bonus": 0, "adj_score": 42.5, "tier": "4", "rank": 124, "name": "Dark Horse", "city": "Auburn", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Keith Foster", "year": "2021", "comment": "Really fun layout, lots of interesting holes and so unbearably hot my iPhone shut down to protect itself.", "lat": 38.8966, "lng": -121.0769}, {"routing": 5.5, "history": 4.0, "memories": 4.0, "value": null, "vibes": 4.5, "visuals": 3.5, "bonus": 0, "adj_score": 42.25, "tier": "4", "rank": 125, "name": "Corica South", "city": "Alameda", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Rees Jones", "year": "Multiple", "comment": "One of the best local public courses in the Bay.", "lat": 37.7652, "lng": -122.2416}, {"routing": 4.0, "history": 4.0, "memories": 4.5, "value": null, "vibes": 4.5, "visuals": 5.5, "bonus": 0, "adj_score": 42.25, "tier": "4", "rank": 126, "name": "Encinitas Ranch", "city": "Carlsbad", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Cary Bickler", "year": "Pre-2017", "comment": "Not a resort course but in my head it played as one., Just remember having fun and it having some really steep and unusual fairways.", "lat": 33.1581, "lng": -117.3506}, {"routing": 5.0, "history": 3.5, "memories": 4.0, "value": null, "vibes": 5.0, "visuals": 4.0, "bonus": 0, "adj_score": 42.25, "tier": "4", "rank": 127, "name": "Corica North (New)", "city": "Alameda", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Marc Logan, Robert Trent Jones Jr.", "year": "2025", "comment": "The combined routing is very uneven, and it shows that there were different architects, years apart. I wish they'd combine the nines and re-route. But it's very fun.", "lat": 37.7652, "lng": -122.2416}, {"routing": 5.0, "history": 4.0, "memories": 4.5, "value": null, "vibes": 4.0, "visuals": 4.5, "bonus": 0, "adj_score": 42.0, "tier": "4", "rank": 128, "name": "Berkeley CC", "city": "Berkeley", "state": "CA", "world": "U.S.", "access": "Private", "designer": "Willie Watson and Sam Whiting", "year": "Multiple", "comment": "Wouldn't be that fun to walk and a few weird holes but a really fun course I wish I played a bit more often.", "lat": 37.8716, "lng": -122.2727}, {"routing": 4.5, "history": 5.5, "memories": 4.5, "value": null, "vibes": 4.5, "visuals": 3.0, "bonus": 0, "adj_score": 42.0, "tier": "4", "rank": 129, "name": "Van Cortlandt", "city": "The Bronx", "state": "NY", "world": "U.S.", "access": "Public", "designer": "Tom Bendelow", "year": "Pre-2017", "comment": "Memories drive this one up. I do remember a par-6 but mostly it was a special day on one of the oldest public courses in the country.", "lat": 40.8448, "lng": -73.8648}, {"routing": 5.0, "history": 4.0, "memories": 3.5, "value": null, "vibes": 4.0, "visuals": 5.5, "bonus": 0, "adj_score": 42.0, "tier": "4", "rank": 130, "name": "Paiute (Snow Mountain)", "city": "Las Vegas", "state": "NV", "world": "U.S.", "access": "Public", "designer": "Pete Dye", "year": "2024", "comment": "Part of a mileage run. Very fun and playable.", "lat": 36.1699, "lng": -115.1398}, {"routing": 5.0, "history": 4.0, "memories": 3.5, "value": null, "vibes": 4.0, "visuals": 5.5, "bonus": 0, "adj_score": 42.0, "tier": "4", "rank": 131, "name": "Paiute (Sun Mountain)", "city": "Las Vegas", "state": "NV", "world": "U.S.", "access": "Public", "designer": "Pete Dye", "year": "2024", "comment": "Part of a mileage run. Very fun and playable.", "lat": 36.1699, "lng": -115.1398}, {"routing": 4.0, "history": 4.0, "memories": 4.5, "value": null, "vibes": 4.5, "visuals": 5.0, "bonus": 0, "adj_score": 41.5, "tier": "4", "rank": 132, "name": "Coral Canyon", "city": "Washington", "state": "UT", "world": "U.S.", "access": "Public", "designer": "Keith Foster", "year": "2024", "comment": "Everything here was good - but not special.", "lat": 37.1302, "lng": -113.5085}, {"routing": 4.5, "history": 4.0, "memories": 4.5, "value": null, "vibes": 4.0, "visuals": 5.0, "bonus": 0, "adj_score": 41.5, "tier": "4", "rank": 133, "name": "Stonebrae CC", "city": "Hayward", "state": "CA", "world": "U.S.", "access": "Private", "designer": "David McLay Kidd", "year": "2020", "comment": "Really cool, but not walkable and really punitive. Wouldn't be fun to play a LOT", "lat": 37.6688, "lng": -122.0808}, {"routing": 4.0, "history": 4.0, "memories": 4.5, "value": null, "vibes": 4.5, "visuals": 5.0, "bonus": 0, "adj_score": 41.5, "tier": "4", "rank": 134, "name": "Chardonnay GC", "city": "Napa", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Algie Pulley", "year": "Multiple", "comment": "Underrated, and at certain times of the year the grass picks up the colors of the vineyards that still sit there. WAY better than neighbor Eagle Vines.", "lat": 38.2975, "lng": -122.2869}, {"routing": 4.0, "history": 4.0, "memories": 4.5, "value": null, "vibes": 4.0, "visuals": 5.0, "bonus": 1.0, "adj_score": 41.25, "tier": "4", "rank": 135, "name": "Dromoland Castle", "city": "Adare", "state": "IR", "world": "World", "access": "Public", "designer": "Ron Kirby", "year": "2023", "comment": "Solid parkland course, very classy and often a very good challenge.", "lat": 52.5637, "lng": -8.7925}, {"routing": 4.5, "history": 4.0, "memories": 4.0, "value": null, "vibes": 4.5, "visuals": 4.5, "bonus": 0, "adj_score": 41.25, "tier": "4", "rank": 136, "name": "Heritage Club", "city": "Pawleys Island", "state": "SC", "world": "U.S.", "access": "Public", "designer": "Dan Maples", "year": "Multiple", "comment": "Only vaguely remembered it in 2024 from playing it many years prior but it's a very cool, low-country vibe with Spanish moss on trees, and some real fun holes.", "lat": 33.4282, "lng": -79.1256}, {"routing": 4.0, "history": 3.0, "memories": 4.0, "value": 4.0, "vibes": 4.0, "visuals": 7.0, "bonus": 0, "adj_score": 41.0, "tier": "4", "rank": 137, "name": "Arrowhead Golf Course", "city": "Littleton", "state": "CO", "world": "U.S.", "access": "Public", "designer": "Robert Trent Jones", "year": "2023", "comment": "Some of the most absurd scenery anywhere.", "lat": 39.6133, "lng": -105.0166}, {"routing": 3.5, "history": 4.5, "memories": 4.5, "value": null, "vibes": 4.5, "visuals": 5.0, "bonus": 0, "adj_score": 41.0, "tier": "4", "rank": 138, "name": "Sequoyah CC", "city": "Oakland", "state": "CA", "world": "U.S.", "access": "Private", "designer": "Douglas Nickels", "year": "Multiple", "comment": "Always fun to play with Dean but the walk isn't always fun and some holes are just bad. But the renovation looks SICK. Cannot wait for that.", "lat": 37.8044, "lng": -122.2712}, {"routing": 4.5, "history": 4.5, "memories": 3.5, "value": null, "vibes": 4.0, "visuals": 5.0, "bonus": 0, "adj_score": 40.75, "tier": "4", "rank": 139, "name": "LaQuinta (Dunes)", "city": "Palm Springs", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Pete Dye", "year": "Pre-2017", "comment": "Don't remember it a lot except that it wasn't the 'good' LaQuinta course. But some fun holes I do remember for sure", "lat": 33.8303, "lng": -116.5453}, {"routing": 4.0, "history": 4.0, "memories": 4.5, "value": null, "vibes": 4.5, "visuals": 4.5, "bonus": 0, "adj_score": 40.75, "tier": "4", "rank": 140, "name": "Litibu", "city": "Vallarta", "state": "MX", "world": "World", "access": "Public", "designer": "Greg Norman", "year": "2018", "comment": "Some great oceanside holes, a cheaper resort course feel", "lat": 20.6534, "lng": -105.2253}, {"routing": 5.0, "history": 4.0, "memories": 4.0, "value": null, "vibes": 4.0, "visuals": 4.0, "bonus": 0, "adj_score": 40.5, "tier": "4", "rank": 141, "name": "Pinehurst No. 8", "city": "Pinehurst", "state": "NC", "world": "U.S.", "access": "Public", "designer": "Tom Fazio", "year": "2021", "comment": "Very solid but not really distinctive. Has been touched up since we played it, apparently for the better.", "lat": 35.1954, "lng": -79.4695}, {"routing": 4.5, "history": 4.0, "memories": 4.5, "value": null, "vibes": 4.5, "visuals": 3.5, "bonus": 0, "adj_score": 40.5, "tier": "4", "rank": 142, "name": "Metropolitan GC", "city": "Alameda", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Johnny Miller", "year": "Multiple", "comment": "Unreal bones and underrated. Wind can make it a lot, and conditions aren't always great but it's a shockingly good Johnny Miller course.", "lat": 37.7652, "lng": -122.2416}, {"routing": 4.5, "history": 4.0, "memories": 4.0, "value": null, "vibes": 4.5, "visuals": 4.0, "bonus": 0, "adj_score": 40.5, "tier": "4", "rank": 143, "name": "The Home Course", "city": "DuPont", "state": "WA", "world": "U.S.", "access": "Public", "designer": "Mike Asmundson", "year": "2021", "comment": "Locals like it more than I did, perhaps another round is in order.", "lat": 47.1051, "lng": -122.6312}, {"routing": 5.5, "history": 3.0, "memories": 4.5, "value": null, "vibes": 3.0, "visuals": 4.5, "bonus": 1.0, "adj_score": 40.25, "tier": "4", "rank": 144, "name": "World Tour Golf", "city": "N. Myrtle Beach", "state": "SC", "world": "U.S.", "access": "Public", "designer": "Mel Graham", "year": "2024", "comment": "Turns out the most famous holes aren't the easiest. Also most holes are 'inspired' by their counterparts, and the differences are annoying at times.", "lat": 33.816, "lng": -78.68}, {"routing": 4.0, "history": 5.0, "memories": 4.0, "value": null, "vibes": 4.5, "visuals": 3.5, "bonus": 0, "adj_score": 40.0, "tier": "4", "rank": 145, "name": "Sharp Park", "city": "Pacifica", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Alistair MacKenzie", "year": "Multiple", "comment": "Great history and architect, but the newer holes are quite weak, and the conditions are regularly awful. Great bones!", "lat": 37.6138, "lng": -122.4869}, {"routing": 4.5, "history": 3.5, "memories": 4.0, "value": null, "vibes": 4.5, "visuals": 4.0, "bonus": 0, "adj_score": 39.75, "tier": "4", "rank": 146, "name": "Bandon Crossings", "city": "Bandon", "state": "OR", "world": "U.S.", "access": "Public", "designer": "Dan Hixson", "year": "Multiple", "comment": "Real fun 'everyday' course with some really fun holes. Exceptionally solid.", "lat": 43.1187, "lng": -124.4087}, {"routing": 3.5, "history": 4.0, "memories": 4.5, "value": null, "vibes": 4.5, "visuals": 4.5, "bonus": 0, "adj_score": 39.5, "tier": "4", "rank": 147, "name": "Half Moon Bay (Old)", "city": "Half Moon Bay", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Arnold Palmer", "year": "Multiple", "comment": "Gets flak because of all the homes but it's a good routing with two phenomenal finishing holes. Pales next to the Ocean but mostly for the views.", "lat": 37.4636, "lng": -122.4286}, {"routing": 4.5, "history": 4.0, "memories": 3.0, "value": null, "vibes": 4.0, "visuals": 4.5, "bonus": 1.0, "adj_score": 39.5, "tier": "4", "rank": 148, "name": "PGA West (Nicklaus)", "city": "Palm Springs", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Jack Nicklaus", "year": "Pre-2017", "comment": "Kind of don't remember it, for better or worse. But I do remember LIKING it.", "lat": 33.8303, "lng": -116.5453}, {"routing": 4.5, "history": 4.0, "memories": 4.0, "value": null, "vibes": 4.0, "visuals": 4.0, "bonus": 0, "adj_score": 39.25, "tier": "4", "rank": 149, "name": "Barton Creek (Palmer Lakeside)", "city": "Austin", "state": "TX", "world": "U.S.", "access": "Public", "designer": "Arnold Palmer", "year": "2025", "comment": "There aren't any really bad holes but there aren't many memorable ones either. But the layout was fun and challenging enough and I'm glad we played it.", "lat": 30.2672, "lng": -97.7431}, {"routing": 4.0, "history": 2.0, "memories": 4.0, "value": 4.0, "vibes": 4.0, "visuals": 6.0, "bonus": 1.0, "adj_score": 39.0, "tier": "4", "rank": 150, "name": "Tetherow", "city": "Bend", "state": "OR", "world": "U.S.", "access": "Public", "designer": "David McLay Kidd", "year": "2021", "comment": "If DMK didn't call this another \"Scottish\" golf course I'd rate it higher, maybe. It is fun and HARD and didn't remind me of anything from the UK at all.", "lat": 44.0582, "lng": -121.3153}, {"routing": 4.0, "history": 3.0, "memories": 3.0, "value": 4.0, "vibes": 4.0, "visuals": 6.0, "bonus": 1.0, "adj_score": 39.0, "tier": "4", "rank": 151, "name": "Grande Dunes", "city": "N. Myrtle Beach", "state": "SC", "world": "U.S.", "access": "Public", "designer": "Roger Rulewich", "year": "2024", "comment": "Very much a cart course sandwiched by big beautiful homes, the holes are still a lot of fun and there's opportunity for golfers of all stripes.", "lat": 33.816, "lng": -78.68}, {"routing": 4.0, "history": 3.0, "memories": 3.0, "value": 4.0, "vibes": 4.0, "visuals": 6.0, "bonus": 1.0, "adj_score": 39.0, "tier": "4", "rank": 152, "name": "Tidewater", "city": "N. Myrtle Beach", "state": "SC", "world": "U.S.", "access": "Public", "designer": "Ken Tomlinson", "year": "2024", "comment": "Some seriously provocative holes (fairway trees on 18, for instance) and a nice setup all around.", "lat": 33.816, "lng": -78.68}, {"routing": 4.0, "history": 3.0, "memories": 5.0, "value": 4.0, "vibes": 4.0, "visuals": 4.0, "bonus": 1.0, "adj_score": 39.0, "tier": "4", "rank": 153, "name": "Grand Cypress (The New Course)", "city": "Orlando", "state": "FL", "world": "U.S.", "access": "Public", "designer": "Jack Nicklaus", "year": "Multiple", "comment": "Never played it after playing some of the Scottish courses it's modeled on. Now Evermore Links, need to play it again.", "lat": 28.5383, "lng": -81.3792}, {"routing": 4.0, "history": 3.0, "memories": 4.0, "value": 5.0, "vibes": 5.0, "visuals": 3.0, "bonus": 1.0, "adj_score": 38.5, "tier": "4", "rank": 154, "name": "Lawsonia Links", "city": "Green Lake", "state": "WI", "world": "U.S.", "access": "Public", "designer": "William Langford and Theodore Moreau", "year": "2022", "comment": "For a course that so many people adore, we all liked it but weren't sure what we were missing. Would love to play on a warm, walkable day.", "lat": 43.8441, "lng": -88.9631}, {"routing": 4.0, "history": 3.0, "memories": 4.0, "value": 5.0, "vibes": 5.0, "visuals": 3.0, "bonus": 1.0, "adj_score": 38.5, "tier": "4", "rank": 155, "name": "Gold Mountain (Olympic)", "city": "Bremerton", "state": "WA", "world": "U.S.", "access": "Public", "designer": "John Harbottle III", "year": "2021", "comment": "Really cool course - championship tournaments are there, but fun for casual play for sure.", "lat": 47.5673, "lng": -122.6329}, {"routing": 4.5, "history": 3.0, "memories": 3.5, "value": null, "vibes": 4.5, "visuals": 4.0, "bonus": 0, "adj_score": 38.25, "tier": "4", "rank": 156, "name": "Moore Park", "city": "Sydney", "state": "AU", "world": "World", "access": "Public", "designer": "Eric Apperly", "year": "2018", "comment": "Super cool course in the literal middle of the city. Some fun holes, VERY good local vibes.", "lat": -33.8688, "lng": 151.2093}, {"routing": 4.0, "history": 4.0, "memories": 4.0, "value": null, "vibes": 4.0, "visuals": 4.0, "bonus": 0, "adj_score": 38.0, "tier": "4", "rank": 157, "name": "Hiddenbrooke", "city": "Fairfield", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Arnold Palmer", "year": "Multiple", "comment": "A bit too penal and not in great shape, but charges as if it is. Sort of a Crystal Springs of the North Bay, but way better. But still not great.", "lat": 38.2494, "lng": -122.04}, {"routing": 4.5, "history": 4.0, "memories": 4.0, "value": null, "vibes": 3.5, "visuals": 4.0, "bonus": 0, "adj_score": 38.0, "tier": "4", "rank": 158, "name": "Legends (Heathland)", "city": "Myrtle Beach", "state": "SC", "world": "U.S.", "access": "Public", "designer": "Tom Doak", "year": "Multiple", "comment": "Very cool, obviously part of a resort and pace of play stinks as a result, but some really great holes and a very good value.", "lat": 33.6891, "lng": -78.8867}, {"routing": 4.0, "history": 4.5, "memories": 3.5, "value": null, "vibes": 4.0, "visuals": 4.0, "bonus": 0, "adj_score": 38.0, "tier": "4", "rank": 159, "name": "Seaview Golf Club", "city": "Galloway", "state": "NJ", "world": "U.S.", "access": "Public", "designer": "Donald Ross", "year": "Pre-2017", "comment": "Played at Doug Power's bachelor party. Remember some cool waterside holes and that it was nice. For sure didn't appreciate it enough.", "lat": 39.4993, "lng": -74.4837}, {"routing": 3.5, "history": 3.0, "memories": 4.5, "value": null, "vibes": 4.5, "visuals": 4.5, "bonus": 0, "adj_score": 38.0, "tier": "4", "rank": 160, "name": "Marin CC", "city": "Novato", "state": "CA", "world": "U.S.", "access": "Private", "designer": "Lawrence Hughes", "year": "2025", "comment": "Some fairly bad holes mixed in with at least as many really fun ones. Weird course, but a great club and overall space.", "lat": 38.1074, "lng": -122.5697}, {"routing": 4.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 5.0, "visuals": 4.0, "bonus": 0, "adj_score": 37.5, "tier": "4", "rank": 161, "name": "Pawley's Plantation", "city": "Pawleys Island", "state": "SC", "world": "U.S.", "access": "Public", "designer": "Jack Nicklaus", "year": "2024", "comment": "No unnecessary waterfalls - such restraint from Jack! A bit of target golf but really well setup, great greens and felt interesting on almost every hole.", "lat": 33.4282, "lng": -79.1256}, {"routing": 4.0, "history": 3.5, "memories": 4.0, "value": null, "vibes": 4.0, "visuals": 4.0, "bonus": 0, "adj_score": 37.25, "tier": "4", "rank": 162, "name": "Suncadia (Rope Rider)", "city": "Cle Elum", "state": "WA", "world": "U.S.", "access": "Public", "designer": "Peter Jacobsen, Jim Hardy", "year": "2021", "comment": "", "lat": 47.1954, "lng": -120.9388}, {"routing": 4.0, "history": 3.5, "memories": 4.0, "value": null, "vibes": 4.0, "visuals": 4.0, "bonus": 0, "adj_score": 37.25, "tier": "4", "rank": 163, "name": "Suncadia (Prospecter)", "city": "Cle Elum", "state": "WA", "world": "U.S.", "access": "Public", "designer": "Arnold Palmer", "year": "2021", "comment": "", "lat": 47.1954, "lng": -120.9388}, {"routing": 4.0, "history": 3.5, "memories": 4.0, "value": null, "vibes": 4.0, "visuals": 4.0, "bonus": 0, "adj_score": 37.25, "tier": "4", "rank": 164, "name": "Flamingos GC", "city": "Nuevo Vallarta", "state": "MX", "world": "World", "access": "Public", "designer": "Percy Clifford", "year": "2017", "comment": "Come for the resort style golf, stay for the massive gators all over the course.", "lat": 20.7427, "lng": -105.3046}, {"routing": 4.0, "history": 4.0, "memories": 4.0, "value": null, "vibes": 3.5, "visuals": 4.0, "bonus": 0, "adj_score": 36.75, "tier": "4", "rank": 165, "name": "Fountaingrove CC", "city": "Santa Rosa", "state": "CA", "world": "U.S.", "access": "Private", "designer": "Ted Robinson", "year": "2019", "comment": "In the running for hardest course in the Bay Area.", "lat": 38.4404, "lng": -122.7141}, {"routing": 4.0, "history": 4.0, "memories": 3.5, "value": null, "vibes": 3.5, "visuals": 4.5, "bonus": 0, "adj_score": 36.75, "tier": "4", "rank": 166, "name": "Wente Vineyards", "city": "Livermore", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Greg Norman", "year": "Multiple", "comment": "", "lat": 37.6819, "lng": -121.768}, {"routing": 3.0, "history": 3.0, "memories": 4.0, "value": 4.0, "vibes": 4.0, "visuals": 5.0, "bonus": 1.0, "adj_score": 36.5, "tier": "4", "rank": 167, "name": "Pronghorn (Nicklaus)", "city": "Bend", "state": "OR", "world": "U.S.", "access": "Public", "designer": "Jack Nicklaus", "year": "2021", "comment": "Shot lowest score (80) to date. (Later broken at Peacock Gap.)", "lat": 44.0582, "lng": -121.3153}, {"routing": 3.5, "history": 4.0, "memories": 4.0, "value": null, "vibes": 3.5, "visuals": 4.0, "bonus": 1.0, "adj_score": 36.5, "tier": "4", "rank": 168, "name": "Disney Magnolia Course", "city": "Orlando", "state": "FL", "world": "U.S.", "access": "Public", "designer": "Joe Lee", "year": "2019", "comment": "", "lat": 28.5383, "lng": -81.3792}, {"routing": 3.5, "history": 4.0, "memories": 4.0, "value": 3.0, "vibes": 3.0, "visuals": 4.0, "bonus": 2.0, "adj_score": 36.25, "tier": "4", "rank": 169, "name": "Gleneagles (PGA Centenary)", "city": "Auchterarder", "state": "SCOT", "world": "World", "access": "Public", "designer": "Jack Nicklaus", "year": "2018", "comment": "Didn't like it, but no denying it's a very solid course", "lat": 56.3117, "lng": -3.6963}, {"routing": 4.0, "history": 3.5, "memories": 3.5, "value": null, "vibes": 3.5, "visuals": 4.5, "bonus": 0, "adj_score": 36.0, "tier": "4", "rank": 170, "name": "Blackwolf Run (Meadow Valleys)", "city": "Kohler", "state": "WI", "world": "U.S.", "access": "Public", "designer": "Pete Dye", "year": "2022", "comment": "Found it fairly unenjoyable with a few good holes. Blackwolf courses are infinitely inferior to the Whistling Straits courses", "lat": 43.7386, "lng": -87.7826}, {"routing": 4.0, "history": 3.5, "memories": 3.5, "value": null, "vibes": 4.0, "visuals": 3.5, "bonus": 0, "adj_score": 35.75, "tier": "4", "rank": 170, "name": "Tilden Park GC", "city": "Berkeley", "state": "CA", "world": "U.S.", "access": "Public", "designer": "William Park Bell", "year": "Multiple", "comment": "", "lat": 37.8716, "lng": -122.2727}, {"routing": 4.0, "history": 3.0, "memories": 3.5, "value": null, "vibes": 4.0, "visuals": 3.5, "bonus": 0, "adj_score": 35.0, "tier": "4", "rank": 171, "name": "Rooster Run GC", "city": "Petaluma", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Frederick C. Bliss", "year": "Multiple", "comment": "", "lat": 38.2324, "lng": -122.6367}, {"routing": 4.0, "history": 2.5, "memories": 3.5, "value": null, "vibes": 4.0, "visuals": 4.0, "bonus": 0, "adj_score": 35.0, "tier": "4", "rank": 172, "name": "Lincoln Park", "city": "San Francisco", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Tom Bendelow", "year": "Multiple", "comment": "", "lat": 37.7749, "lng": -122.4194}, {"routing": 2.5, "history": 4.0, "memories": 4.5, "value": null, "vibes": 3.0, "visuals": 5.0, "bonus": 0, "adj_score": 34.0, "tier": "4", "rank": 173, "name": "The Crossings at Carlsbad", "city": "Carlsbad", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Greg Nash", "year": "Pre-2017", "comment": "", "lat": 33.1581, "lng": -117.3506}, {"routing": 3.5, "history": 4.0, "memories": 3.5, "value": null, "vibes": 3.5, "visuals": 3.5, "bonus": 0, "adj_score": 34.0, "tier": "4", "rank": 174, "name": "Coyote Creek (Nicklaus)", "city": "San Jose", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Jack Nicklaus", "year": "Pre-2017", "comment": "", "lat": 37.3382, "lng": -121.8863}, {"routing": 4.0, "history": 3.0, "memories": 3.5, "value": null, "vibes": 3.5, "visuals": 3.5, "bonus": 0, "adj_score": 33.75, "tier": "4", "rank": 175, "name": "Rancho Solano", "city": "Fairfield", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Muir Graves", "year": "Multiple", "comment": "", "lat": 38.2494, "lng": -122.04}, {"routing": 4.0, "history": 2.5, "memories": 3.5, "value": null, "vibes": 3.5, "visuals": 4.0, "bonus": 0, "adj_score": 33.75, "tier": "4", "rank": 176, "name": "Monarch Bay", "city": "San Leandro", "state": "CA", "world": "U.S.", "access": "Public", "designer": "John Harbottle III", "year": "Multiple", "comment": "", "lat": 37.7249, "lng": -122.1561}, {"routing": 3.0, "history": 3.0, "memories": 3.5, "value": null, "vibes": 3.5, "visuals": 5.0, "bonus": 0, "adj_score": 33.5, "tier": "4", "rank": 177, "name": "Falcon Ridge", "city": "Mesquite", "state": "NV", "world": "U.S.", "access": "Public", "designer": "Kelby Hughes, Cresent Hardy", "year": "2026", "comment": "Some truly memorable holes and at least two of the dumbest holes I have ever played. Conditioning on the front nine was egregious.", "lat": 36.8057, "lng": -114.0671}, {"routing": 3.5, "history": 3.0, "memories": 3.5, "value": 4.0, "vibes": 3.0, "visuals": 5.0, "bonus": 0, "adj_score": 33.5, "tier": "4", "rank": 178, "name": "The Ledges at St. George", "city": "St. George", "state": "UT", "world": "U.S.", "access": "Public", "designer": "Matt Dye", "year": "2024", "comment": "", "lat": 37.0965, "lng": -113.5684}, {"routing": 3.5, "history": 3.5, "memories": 3.5, "value": 3.5, "vibes": 3.5, "visuals": 3.5, "bonus": 0, "adj_score": 33.25, "tier": "5", "rank": 179, "name": "Wolf Run", "city": "Reno", "state": "NV", "world": "U.S.", "access": "Public", "designer": "John Fleming", "year": "Pre-2017", "comment": "Son of Jack Fleming, the only course he designed!", "lat": 39.5296, "lng": -119.8138}, {"routing": 3.5, "history": 3.5, "memories": 3.5, "value": 3.5, "vibes": 3.5, "visuals": 3.5, "bonus": 0, "adj_score": 33.25, "tier": "5", "rank": 180, "name": "Adobe Creek", "city": "Petaluma", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Trent Jones Jr", "year": "Multiple", "comment": "", "lat": 38.2324, "lng": -122.6367}, {"routing": 3.5, "history": 3.5, "memories": 3.5, "value": 3.5, "vibes": 3.5, "visuals": 3.5, "bonus": 0, "adj_score": 33.25, "tier": "5", "rank": 181, "name": "Indian Valley", "city": "Novato", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Nyberg", "year": "Multiple", "comment": "", "lat": 38.1074, "lng": -122.5697}, {"routing": 3.5, "history": 3.5, "memories": 3.5, "value": 3.5, "vibes": 3.5, "visuals": 3.5, "bonus": 0, "adj_score": 33.25, "tier": "5", "rank": 182, "name": "Blue Rock (West)", "city": "Vallejo", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Jack Fleming", "year": "Multiple", "comment": "", "lat": 38.1041, "lng": -122.2566}, {"routing": 3.5, "history": 3.5, "memories": 3.5, "value": 3.5, "vibes": 3.5, "visuals": 3.5, "bonus": 0, "adj_score": 33.25, "tier": "5", "rank": 183, "name": "San Geronimo", "city": "Nicasio", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Muir Graves", "year": "Multiple", "comment": "", "lat": 38.0516, "lng": -122.6869}, {"routing": 3.5, "history": 3.5, "memories": 3.5, "value": 3.5, "vibes": 3.5, "visuals": 3.5, "bonus": 0, "adj_score": 33.25, "tier": "5", "rank": 184, "name": "Roddy Ranch", "city": "Antioch", "state": "CA", "world": "U.S.", "access": "Public", "designer": "J. Michael Poellot", "year": "Pre-2017", "comment": "", "lat": 38.0049, "lng": -121.8058}, {"routing": 3.0, "history": 3.5, "memories": 4.0, "value": null, "vibes": 4.0, "visuals": 3.0, "bonus": 0, "adj_score": 33.25, "tier": "5", "rank": 185, "name": "Peacock Gap", "city": "San Rafael", "state": "CA", "world": "U.S.", "access": "Public", "designer": "William Francis Bell", "year": "Multiple", "comment": "", "lat": 37.9735, "lng": -122.5311}, {"routing": 4.0, "history": 2.5, "memories": 3.5, "value": null, "vibes": 3.5, "visuals": 3.5, "bonus": 0, "adj_score": 33.0, "tier": "5", "rank": 186, "name": "Bennett Valley", "city": "Santa Rosa", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Ben Harmon", "year": "Multiple", "comment": "", "lat": 38.4404, "lng": -122.7141}, {"routing": 3.5, "history": 3.5, "memories": 3.0, "value": null, "vibes": 3.5, "visuals": 3.0, "bonus": 1.0, "adj_score": 32.75, "tier": "5", "rank": 187, "name": "Haggin Oaks (MacKenzie)", "city": "Sacramento", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Alistair MacKenzie", "year": "2026", "comment": "It is technically a MacKenzie, but very little evidence of that left.", "lat": 38.5816, "lng": -121.4944}, {"routing": 3.0, "history": 3.5, "memories": 3.5, "value": 3.5, "vibes": 3.5, "visuals": 3.5, "bonus": 0, "adj_score": 32.0, "tier": "5", "rank": 188, "name": "Poppy Ridge (Old)", "city": "Pleasanton", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Rees Jones", "year": "Multiple", "comment": "", "lat": 37.6624, "lng": -121.8747}, {"routing": 4.0, "history": 2.5, "memories": 3.0, "value": null, "vibes": 3.0, "visuals": 3.5, "bonus": 0, "adj_score": 31.0, "tier": "5", "rank": 189, "name": "Boundary Oaks", "city": "Walnut Creek", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Muir Graves", "year": "Multiple", "comment": "Front and back nines are totally different but lots of good holes amongst them all.", "lat": 37.9101, "lng": -122.0652}, {"routing": 3.5, "history": 3.0, "memories": 3.0, "value": null, "vibes": 3.0, "visuals": 3.5, "bonus": 0, "adj_score": 30.5, "tier": "5", "rank": 190, "name": "Callipe Preserve", "city": "Pleasanton", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Brian Costello", "year": "Multiple", "comment": "", "lat": 37.6624, "lng": -121.8747}, {"routing": 3.5, "history": 3.0, "memories": 2.5, "value": null, "vibes": 3.5, "visuals": 2.5, "bonus": 0, "adj_score": 29.5, "tier": "5", "rank": 191, "name": "Mare Island", "city": "Vallejo", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robin Nelson", "year": "2017", "comment": "", "lat": 38.1041, "lng": -122.2566}, {"routing": 4.5, "history": 2.0, "memories": 2.0, "value": null, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 29.25, "tier": "5", "rank": 192, "name": "Windsor Golf Club", "city": "Windsor", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Fred Bliss", "year": "Multiple", "comment": "Need to rank this higher, very creative muni that delivers a great test while still being unique. 17 might be TOO unique", "lat": 38.5474, "lng": -122.8144}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 193, "name": "Grey Rock", "city": "Austin", "state": "TX", "world": "U.S.", "access": "Public", "designer": "Jay Morrish", "year": "2018", "comment": "", "lat": 30.2672, "lng": -97.7431}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 194, "name": "Litchfield Resort Course", "city": "Pawleys Island", "state": "SC", "world": "U.S.", "access": "Public", "designer": "Willard Byrd", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 33.4282, "lng": -79.1256}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 195, "name": "Willbrook Plantation", "city": "Pawleys Island", "state": "SC", "world": "U.S.", "access": "Public", "designer": "Dan Maples", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 33.4282, "lng": -79.1256}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 196, "name": "River Club", "city": "Pawleys Island", "state": "SC", "world": "U.S.", "access": "Public", "designer": "Jim Fazio", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 33.4282, "lng": -79.1256}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 197, "name": "Carmel Mountain Ranch", "city": "San Diego", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Ronald Fream", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 32.7157, "lng": -117.1611}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 198, "name": "Riverwalk", "city": "San Diego", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Ted Robinson", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 32.7157, "lng": -117.1611}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 199, "name": "Kokopelli", "city": "Gilbert", "state": "AZ", "world": "U.S.", "access": "Public", "designer": "Bill Phillips", "year": "Pre-2017", "comment": "Dear residents of Kokopelli ...", "lat": 33.3528, "lng": -111.789}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 200, "name": "Orange County National (Panther Lake)", "city": "Orlando", "state": "FL", "world": "U.S.", "access": "Public", "designer": "Phil Ritson, Isao Aoki, David Harman", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 28.5383, "lng": -81.3792}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 201, "name": "Orange County National (Crooked Cat)", "city": "Orlando", "state": "FL", "world": "U.S.", "access": "Public", "designer": "Phil Ritson, Isao Aoki, David Harman", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 28.5383, "lng": -81.3792}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 202, "name": "Westin Mission Hills", "city": "Rancho Mirage", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Gary Player", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 33.7397, "lng": -116.4126}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 203, "name": "Carlton Oaks", "city": "San Diego", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Pete Dye", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 32.7157, "lng": -117.1611}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 204, "name": "Reunion (Palmer)", "city": "Orlando", "state": "FL", "world": "U.S.", "access": "Public", "designer": "Arnold Palmer", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 28.5383, "lng": -81.3792}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 205, "name": "Reunion (Watson)", "city": "Orlando", "state": "FL", "world": "U.S.", "access": "Public", "designer": "Tom Watson", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 28.5383, "lng": -81.3792}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 206, "name": "Reunion (Nicklaus)", "city": "Orlando", "state": "FL", "world": "U.S.", "access": "Public", "designer": "Jack Nicklaus", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 28.5383, "lng": -81.3792}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 207, "name": "Legends (Parkland)", "city": "Myrtle Beach", "state": "SC", "world": "U.S.", "access": "Public", "designer": "Tom Doak", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 33.6891, "lng": -78.8867}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 208, "name": "Legends (Moorland)", "city": "Myrtle Beach", "state": "SC", "world": "U.S.", "access": "Public", "designer": "P.B. Dye", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 33.6891, "lng": -78.8867}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 209, "name": "ChampionsGate", "city": "Orlando", "state": "FL", "world": "U.S.", "access": "Public", "designer": "George Clifton, Greg Norman", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 28.5383, "lng": -81.3792}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 210, "name": "Falcon's Fire", "city": "Orlando", "state": "FL", "world": "U.S.", "access": "Public", "designer": "Rees Jones", "year": "Pre-2017", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 28.5383, "lng": -81.3792}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 211, "name": "Avery Ranch", "city": "Austin", "state": "TX", "world": "U.S.", "access": "Public", "designer": "Andy Raugust", "year": "2018", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 30.2672, "lng": -97.7431}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 212, "name": "Plum Creek", "city": "Austin", "state": "TX", "world": "U.S.", "access": "Public", "designer": "James Ray", "year": "2018", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 30.2672, "lng": -97.7431}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 213, "name": "Falconhead", "city": "Austin", "state": "TX", "world": "U.S.", "access": "Public", "designer": "Chris Gray", "year": "2018", "comment": "Barely remember, but don't remember disliking it. So it's here.", "lat": 30.2672, "lng": -97.7431}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 214, "name": "Twin Oaks Golf Course", "city": "San Marcos", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Ted Robinson", "year": "Pre-2017", "comment": "", "lat": 33.1434, "lng": -117.1661}, {"routing": 3.0, "history": 3.0, "memories": 3.0, "value": 3.0, "vibes": 3.0, "visuals": 3.0, "bonus": 0, "adj_score": 28.5, "tier": "5", "rank": 215, "name": "Wallkill Golf Course", "city": "Middletown", "state": "NJ", "world": "U.S.", "access": "Public", "designer": "Steve Esposito", "year": "Pre-2017", "comment": "First 18-hole golf course I kept score at. (144! Double par!)", "lat": 40.3968, "lng": -74.0824}, {"routing": 3.5, "history": 2.5, "memories": 3.0, "value": null, "vibes": 3.0, "visuals": 2.5, "bonus": 0, "adj_score": 28.25, "tier": "5", "rank": 216, "name": "Mill Valley Golf Course", "city": "Mill Valley", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Dad Clark", "year": "Multiple", "comment": "You can play from different tees for a par 65, so it's not a full course but still unique and full of memories", "lat": 37.906, "lng": -122.545}, {"routing": 2.5, "history": 3.0, "memories": 3.0, "value": null, "vibes": 3.0, "visuals": 3.5, "bonus": 0, "adj_score": 28.0, "tier": "5", "rank": 217, "name": "Eagle Vines", "city": "Napa", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Johnny Miller", "year": "Multiple", "comment": "", "lat": 38.2975, "lng": -122.2869}, {"routing": 3.0, "history": 2.0, "memories": 2.5, "value": null, "vibes": 3.0, "visuals": 3.5, "bonus": 0, "adj_score": 27.0, "tier": "5", "rank": 218, "name": "StoneTree", "city": "Novato", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Johnny Miller", "year": "Multiple", "comment": "Super dumb routing in places and some great holes. A good example of Johnny Miller doing his own thing - not in a good way", "lat": 38.1074, "lng": -122.5697}, {"routing": 3.5, "history": 3.0, "memories": 1.5, "value": null, "vibes": 3.5, "visuals": 1.5, "bonus": 0, "adj_score": 26.5, "tier": "5", "rank": 219, "name": "Gleneagles", "city": "San Francisco", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Jack Fleming", "year": "Multiple", "comment": "I know I'm supposed to love it because it's gritty. But it's a series of bad lies, bumpy greens and concern your car is going to be broken into. Kind of done with it.", "lat": 37.7749, "lng": -122.4194}, {"routing": 3.5, "history": 2.0, "memories": 2.5, "value": null, "vibes": 2.5, "visuals": 3.0, "bonus": 0, "adj_score": 26.25, "tier": "5", "rank": 220, "name": "Blue Rock (East)", "city": "Vallejo", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Muir Graves", "year": "Multiple", "comment": "", "lat": 38.1041, "lng": -122.2566}, {"routing": 3.5, "history": 2.0, "memories": 2.0, "value": null, "vibes": 2.0, "visuals": 4.0, "bonus": 0, "adj_score": 25.75, "tier": "5", "rank": 221, "name": "Crystal Springs", "city": "Burlingame", "state": "CA", "world": "U.S.", "access": "Public", "designer": "W Herbert Fowler", "year": "Multiple", "comment": "", "lat": 37.5841, "lng": -122.3661}, {"routing": 2.5, "history": 2.5, "memories": 3.0, "value": null, "vibes": 3.0, "visuals": 2.0, "bonus": 0, "adj_score": 25.0, "tier": "5", "rank": 222, "name": "Moffett Field", "city": "Mountain View", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Bob Baldock", "year": "2025", "comment": "Slightly more interesting than a straight-and-back muni/public course, but only just so. Played great but hard to deny it's not a terribly special course.", "lat": 37.3861, "lng": -122.0839}, {"routing": 2.5, "history": 2.5, "memories": 2.5, "value": null, "vibes": 2.0, "visuals": 4.0, "bonus": 0, "adj_score": 24.75, "tier": "5", "rank": 223, "name": "Franklin Canyon", "city": "Hercules", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Muir Graves", "year": "Multiple", "comment": "", "lat": 38.0196, "lng": -122.288}, {"routing": 3.0, "history": 2.0, "memories": 2.0, "value": null, "vibes": 2.5, "visuals": 2.5, "bonus": 0, "adj_score": 23.5, "tier": "5", "rank": 224, "name": "Paradise Valley Golf Club", "city": "Fairfield", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Muir Graves", "year": "Multiple", "comment": "", "lat": 38.2494, "lng": -122.04}, {"routing": 2.5, "history": 2.5, "memories": 2.5, "value": null, "vibes": 2.5, "visuals": 2.0, "bonus": 0, "adj_score": 23.0, "tier": "5", "rank": 225, "name": "Jackson Park", "city": "Chicago", "state": "IL", "world": "U.S.", "access": "Public", "designer": "Tom Bendelow", "year": "Multiple", "comment": "", "lat": 41.8781, "lng": -87.6298}, {"routing": 2.5, "history": 2.0, "memories": 2.0, "value": null, "vibes": 2.5, "visuals": 2.5, "bonus": 0, "adj_score": 22.25, "tier": "5", "rank": 226, "name": "Redwood Canyon", "city": "Castro Valley", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Bob Baldock", "year": "Multiple", "comment": "Has changed names a few times, but it's still fairly boring and straight ahead - a good beginner/local course for sure.", "lat": 37.6941, "lng": -122.0858}, {"routing": 3.0, "history": 2.0, "memories": 2.0, "value": null, "vibes": 2.0, "visuals": 2.0, "bonus": 0, "adj_score": 21.5, "tier": "5", "rank": 227, "name": "Foxtail (North)", "city": "Rohnert Park", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Gary Baird", "year": "2018", "comment": "", "lat": 38.3396, "lng": -122.7011}, {"routing": 3.0, "history": 2.0, "memories": 2.0, "value": null, "vibes": 2.0, "visuals": 2.0, "bonus": 0, "adj_score": 21.5, "tier": "5", "rank": 228, "name": "Corica North (Old)", "city": "Alameda", "state": "CA", "world": "U.S.", "access": "Public", "designer": "", "year": "Multiple", "comment": "Deserved the overhaul", "lat": 37.7652, "lng": -122.2416}, {"routing": 3.0, "history": 2.0, "memories": 2.0, "value": null, "vibes": 2.0, "visuals": 2.0, "bonus": 0, "adj_score": 21.5, "tier": "5", "rank": 229, "name": "Corica South (Old)", "city": "Alameda", "state": "CA", "world": "U.S.", "access": "Public", "designer": "", "year": "Multiple", "comment": "Deserved the overhaul", "lat": 37.7652, "lng": -122.2416}, {"routing": 2.0, "history": 1.0, "memories": 1.5, "value": null, "vibes": 2.0, "visuals": 2.0, "bonus": 0, "adj_score": 16.75, "tier": "5", "rank": 230, "name": "Buenaventura", "city": "Ventura", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Forrest Richardson", "year": "2020", "comment": "", "lat": 34.2746, "lng": -119.229}, {"routing": 3.0, "history": 1.0, "memories": 1.5, "value": null, "vibes": 1.0, "visuals": 1.5, "bonus": 0, "adj_score": 16.0, "tier": "6", "rank": 231, "name": "Cherry Island", "city": "Elverta", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Muir Graves", "year": "2020", "comment": "Where a playing partner suggested playing golf with handguns and targets...", "lat": 38.7154, "lng": -121.4635}, {"routing": 2.0, "history": 1.0, "memories": 2.0, "value": null, "vibes": 1.5, "visuals": 1.5, "bonus": 0, "adj_score": 15.5, "tier": "6", "rank": 232, "name": "Bella Collina", "city": "Orlando", "state": "FL", "world": "U.S.", "access": "Private", "designer": "Nick Faldo", "year": "Pre-2017", "comment": "Gross housing project with a course in bad condition and a preposterous clubhouse.", "lat": 28.5383, "lng": -81.3792}, {"routing": 2.0, "history": 1.5, "memories": 1.5, "value": null, "vibes": 1.5, "visuals": 1.0, "bonus": 0, "adj_score": 14.75, "tier": "6", "rank": 233, "name": "Oakmont", "city": "Santa Rosa", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Ted Robinson", "year": "2018", "comment": "It's a retirement community course. Not sure it could be flatter or have less interesting holes.", "lat": 38.4404, "lng": -122.7141}, {"routing": 2.0, "history": 1.0, "memories": 2.0, "value": null, "vibes": 1.5, "visuals": 1.0, "bonus": 0, "adj_score": 14.75, "tier": "6", "rank": 234, "name": "Diablo Creek", "city": "Concord", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Muir Graves", "year": "Multiple", "comment": "Low ranking not based on losing TWO playoffs there with the MGA\u2026", "lat": 37.978, "lng": -122.0311}, {"routing": 3.0, "history": 1.0, "memories": 0.5, "value": null, "vibes": 0.5, "visuals": 2.0, "bonus": 0, "adj_score": 14.0, "tier": "6", "rank": 233, "name": "The Bridges", "city": "San Ramon", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Johnny Miller", "year": "Multiple", "comment": "", "lat": 37.7799, "lng": -121.978}, {"routing": 2.0, "history": 1.0, "memories": 1.5, "value": null, "vibes": 1.5, "visuals": 0.5, "bonus": 0, "adj_score": 13.25, "tier": "6", "rank": 234, "name": "Lake Chabot", "city": "Oakland", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Willie Watson and Sam Whiting", "year": "Multiple", "comment": "", "lat": 37.8044, "lng": -122.2712}, {"routing": 1.0, "history": 1.0, "memories": 1.0, "value": null, "vibes": 1.5, "visuals": 1.5, "bonus": 0, "adj_score": 11.5, "tier": "6", "rank": 235, "name": "Las Positas", "city": "Livermore", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Robert Muir Graves", "year": "Pre-2017", "comment": "", "lat": 37.6819, "lng": -121.768}, {"routing": 1.0, "history": 1.0, "memories": 0.5, "value": null, "vibes": 0.5, "visuals": 0.5, "bonus": 0, "adj_score": 6.75, "tier": "6", "rank": 236, "name": "Poplar Creek", "city": "San Mateo", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Steve Halsey", "year": "Pre-2017", "comment": "", "lat": 37.563, "lng": -122.3255}, {"routing": 0.5, "history": 0.5, "memories": 1.0, "value": null, "vibes": 0.0, "visuals": 0.0, "bonus": 0, "adj_score": 3.5, "tier": "6", "rank": 237, "name": "Plumas Lake", "city": "Olivehurst", "state": "CA", "world": "U.S.", "access": "Public", "designer": "Bob Baldock", "year": "2020", "comment": "First course played after COVID opened up. Literally the only course we could find.", "lat": 39.0779, "lng": -121.5541}];
+
+var TIER_ORDER = ['God','1','2','3','4','5','6'];
+var TIER_LABELS = {God:'God Tier',1:'Tier One',2:'Tier Two',3:'Tier Three',4:'Tier Four',5:'Tier Five',6:'Tier Six'};
+var REGION_MAP = {SCOT:'Scotland',IR:'Ireland',ENG:'England',NI:'N. Ireland',WALES:'Wales',AU:'Australia',CA:'California',OR:'Oregon',WA:'Washington',WI:'Wisconsin',NC:'North Carolina',FL:'Florida',TX:'Texas',UT:'Utah',AZ:'Arizona',SC:'South Carolina',CO:'Colorado',HI:'Hawaii',NV:'Nevada',OH:'Ohio',NY:'New York',NJ:'New Jersey',IL:'Illinois',MX:'Mexico',MN:'Minnesota'};
+var TIER_COLORS = ['rgba(139,0,0,.75)','rgba(26,68,128,.75)','rgba(45,90,45,.75)','rgba(122,79,16,.75)','rgba(90,48,112,.75)','rgba(80,100,80,.75)','rgba(150,150,150,.75)'];
+var TIER_BORDERS = ['#8b0000','#1a4480','#2d5a2d','#7a4f10','#5a3070','#3a4a3a','#888'];
+var MAP_COLORS = {God:'#8b0000','1':'#1a4480','2':'#2d5a2d','3':'#7a4f10','4':'#5a3070','5':'#5a6e5a','6':'#999'};
+var AX = {color:'#4a5548',font:{family:'Courier Prime',size:10}};
+var GR = {color:'#e4e8e2'};
+
+// built flags for lazy chart init
+var builtGeo = false, builtArch = false, builtAttr = false;
+
+function regionLabel(s) { return REGION_MAP[s] || s; }
+
+function tierBadge(t) {
+  return '<span class="tier-badge badge-' + t + '">' + (t === 'God' ? 'God Tier' : 'Tier ' + t) + '</span>';
+}
+
+function n2(v) { return v != null ? parseFloat(v).toFixed(2) : '&mdash;'; }
+function safe(v) { return v != null ? v : '&mdash;'; }
+
+function esc(s) {
+  return (s || '').toString()
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// HEADER
+var godCount = 0, worldCount = 0, usCount = 0;
+for (var i = 0; i < RAW.length; i++) {
+  if (RAW[i].tier === 'God') godCount++;
+  if (RAW[i].world === 'World') worldCount++;
+  if (RAW[i].world === 'U.S.') usCount++;
+}
+document.getElementById('header-stats').innerHTML =
+  '<div class="stat-pill"><div class="num">' + RAW.length + '</div><div class="lbl">Courses</div></div>' +
+  '<div class="stat-pill"><div class="num">' + godCount + '</div><div class="lbl">God Tier</div></div>' +
+  '<div class="stat-pill"><div class="num">' + worldCount + '</div><div class="lbl">International</div></div>' +
+  '<div class="stat-pill"><div class="num">' + usCount + '</div><div class="lbl">U.S.</div></div>';
+
+// TABS
+function switchTab(tabId) {
+  var btns = document.querySelectorAll('.tab-btn');
+  var panels = document.querySelectorAll('.tab-panel');
+  for (var i = 0; i < btns.length; i++) btns[i].classList.remove('active');
+  for (var i = 0; i < panels.length; i++) panels[i].classList.remove('active');
+  document.querySelector('[data-tab="' + tabId + '"]').classList.add('active');
+  document.getElementById(tabId).classList.add('active');
+  // lazy chart init when tab becomes visible
+  if (tabId === 'geo' && !builtGeo) { builtGeo = true; initGeoChart(); }
+  if (tabId === 'architects' && !builtArch) { builtArch = true; initArchChart(); }
+  if (tabId === 'attributes' && !builtAttr) { builtAttr = true; initAttrCharts(); }
+  if (tabId === 'map' && !mapBuilt) { mapBuilt = true; setTimeout(function(){ buildMap(); }, 50); }
+}
+
+var tabBtns = document.querySelectorAll('.tab-btn');
+for (var i = 0; i < tabBtns.length; i++) {
+  (function(btn) {
+    btn.addEventListener('click', function() { switchTab(btn.getAttribute('data-tab')); });
+  })(tabBtns[i]);
+}
+
+// COURSE CARD
+function courseCard(c) {
+  var attrs = [
+    {lbl:'Routing',val:c.routing},{lbl:'History',val:c.history},{lbl:'Memories',val:c.memories},
+    {lbl:'Value',val:c.value},{lbl:'Vibes',val:c.vibes},{lbl:'Visuals',val:c.visuals}
+  ];
+  var bars = '';
+  for (var i = 0; i < attrs.length; i++) {
+    var a = attrs[i];
+    bars += '<div class="mini-bar-row">' +
+      '<div class="mini-bar-lbl">' + a.lbl + '</div>' +
+      '<div class="mini-bar-track"><div class="mini-bar-fill" style="width:' + (a.val != null ? a.val * 10 : 0) + '%"></div></div>' +
+      '<div class="mini-bar-val">' + (a.val != null ? a.val : '&mdash;') + '</div>' +
+    '</div>';
+  }
+  return '<div class="course-card">' +
+    '<div class="card-rank">' + c.rank + '</div>' +
+    '<div class="card-name">' + esc(c.name) + '</div>' +
+    '<div class="card-loc">' + esc(c.city) + ' &middot; ' + regionLabel(c.state) + ' &middot; ' + c.access + '</div>' +
+    '<div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.3rem">' +
+      '<div class="card-score">' + n2(c.adj_score) + '<span> / 100</span></div>' +
+      tierBadge(c.tier) +
+    '</div>' +
+    '<div class="card-bars">' + bars + '</div>' +
+    '<div class="card-designer">Designer: <strong>' + esc(c.designer || 'Unknown') + '</strong></div>' +
+    (c.comment ? '<div class="card-comment">' + esc(c.comment) + '</div>' : '') +
+  '</div>';
+}
+
+// TOP 10
+function buildTop10() {
+  var el = document.getElementById('top10');
+  var top = RAW.filter(function(c){ return c.rank <= 10; }).sort(function(a,b){ return a.rank - b.rank; });
+  var rows = '';
+  for (var i = 0; i < top.length; i++) {
+    var c = top[i];
+    rows += '<div class="top10-row">' +
+      '<div class="t10-rank">' + c.rank + '</div>' +
+      '<div><div class="t10-name">' + esc(c.name) + '</div>' +
+      '<div class="t10-loc">' + esc(c.city) + ' &middot; ' + regionLabel(c.state) + '</div>' +
+      '<div class="t10-designer">' + esc(c.designer) + '</div></div>' +
+      '<div class="t10-score">' + n2(c.adj_score) + '</div>' +
+      '<div class="t10-tier">' + tierBadge(c.tier) + '</div>' +
+    '</div>';
+  }
+  var god = RAW.filter(function(c){ return c.tier === 'God'; }).sort(function(a,b){ return a.rank - b.rank; });
+  var godCards = '';
+  for (var i = 0; i < god.length; i++) godCards += courseCard(god[i]);
+  el.innerHTML =
+    '<h2 class="section-title">Top 10 Courses</h2>' +
+    '<div class="top10-list">' + rows + '</div>' +
+    '<div style="margin-top:2.5rem"><h2 class="section-title">All God Tier Courses</h2>' +
+    '<div class="course-grid">' + godCards + '</div></div>';
+}
+
+// TIERS
+function buildTiers() {
+  var el = document.getElementById('tiers');
+  var html = '';
+  for (var ti = 0; ti < TIER_ORDER.length; ti++) {
+    var t = TIER_ORDER[ti];
+    var courses = RAW.filter(function(c){ return c.tier === t; }).sort(function(a,b){ return a.rank - b.rank; });
+    var total = 0;
+    for (var i = 0; i < courses.length; i++) total += courses[i].adj_score || 0;
+    var avg = courses.length ? (total / courses.length).toFixed(1) : '0';
+    var cards = '';
+    for (var i = 0; i < courses.length; i++) cards += courseCard(courses[i]);
+    html += '<div class="tier-section tier-' + t + '">' +
+      '<div class="tier-label-bar"><span class="tier-pill">' + TIER_LABELS[t] + '</span>' +
+      '<span class="tier-meta">' + courses.length + ' courses &middot; avg ' + avg + '</span></div>' +
+      '<div class="course-grid">' + cards + '</div></div>';
+  }
+  el.innerHTML = html;
+}
+
+// GEO - build HTML only, charts deferred
+var byRegionData = null;
+function buildGeo() {
+  var el = document.getElementById('geo');
+  byRegionData = {};
+  for (var i = 0; i < RAW.length; i++) {
+    var c = RAW[i], r = regionLabel(c.state);
+    if (!byRegionData[r]) byRegionData[r] = {count:0,total:0,courses:[]};
+    byRegionData[r].count++;
+    byRegionData[r].total += c.adj_score || 0;
+    byRegionData[r].courses.push(c);
+  }
+  var regionRows = [];
+  for (var r in byRegionData) {
+    var v = byRegionData[r];
+    regionRows.push({name:r, count:v.count, avg:(v.total/v.count).toFixed(1), courses:v.courses});
+  }
+  regionRows.sort(function(a,b){ return b.count - a.count; });
+
+  var wTotal = 0, uTotal = 0, pubTotal = 0, privTotal = 0, pubN = 0, privN = 0;
+  for (var i = 0; i < RAW.length; i++) {
+    var c = RAW[i];
+    if (c.world === 'World') wTotal += c.adj_score || 0;
+    if (c.world === 'U.S.') uTotal += c.adj_score || 0;
+    if (c.access === 'Public') { pubTotal += c.adj_score || 0; pubN++; }
+    if (c.access === 'Private') { privTotal += c.adj_score || 0; privN++; }
+  }
+
+  var topByRegion = {};
+  for (var i = 0; i < RAW.length; i++) {
+    var c = RAW[i], r = regionLabel(c.state);
+    if (!topByRegion[r] || c.adj_score > topByRegion[r].adj_score) topByRegion[r] = c;
+  }
+  var topList = [];
+  for (var r in topByRegion) topList.push([r, topByRegion[r]]);
+  topList.sort(function(a,b){ return b[1].adj_score - a[1].adj_score; });
+  topList = topList.slice(0, 12);
+
+  var regionRowsHtml = '';
+  for (var i = 0; i < regionRows.length; i++) {
+    var r = regionRows[i];
+    regionRowsHtml += '<div class="geo-row"><div class="geo-row-name">' + r.name + '</div><div class="geo-row-count">' + r.count + '</div><div class="geo-row-avg">' + r.avg + '</div></div>';
+  }
+
+  var avgRows = regionRows.filter(function(r){ return r.count >= 2; }).sort(function(a,b){ return b.avg - a.avg; });
+  var avgBarsHtml = '';
+  for (var i = 0; i < avgRows.length; i++) {
+    var r = avgRows[i];
+    avgBarsHtml += '<div class="geo-row"><div class="geo-row-name">' + r.name + '</div>' +
+      '<div style="flex:1;margin:0 8px"><div style="background:var(--grey-pale);height:5px;border-radius:3px;overflow:hidden">' +
+      '<div style="background:var(--green-mid);height:100%;width:' + ((r.avg/99)*100).toFixed(1) + '%;border-radius:3px"></div></div></div>' +
+      '<div class="geo-row-avg">' + r.avg + '</div></div>';
+  }
+
+  var topListHtml = '';
+  for (var i = 0; i < topList.length; i++) {
+    var item = topList[i];
+    topListHtml += '<div class="geo-row"><div class="geo-row-name" style="flex-direction:column;align-items:flex-start">' +
+      '<span style="font-size:.7rem;color:var(--grey-mid);font-family:Courier Prime,monospace;text-transform:uppercase;letter-spacing:.05em">' + item[0] + '</span>' +
+      '<span style="font-size:.8rem">' + esc(item[1].name) + '</span></div>' +
+      '<div class="geo-row-avg">' + n2(item[1].adj_score) + '</div></div>';
+  }
+
+  el.innerHTML =
+    '<h2 class="section-title">Geography</h2>' +
+    '<div class="geo-grid">' +
+      '<div class="geo-card"><h3>Courses by Region</h3>' + regionRowsHtml + '</div>' +
+      '<div class="geo-card">' +
+        '<h3>World vs. U.S.</h3>' +
+        '<div class="geo-row"><div class="geo-row-name">International</div><div class="geo-row-count">' + worldCount + '</div><div class="geo-row-avg">' + (wTotal/worldCount).toFixed(1) + '</div></div>' +
+        '<div class="geo-row"><div class="geo-row-name">United States</div><div class="geo-row-count">' + usCount + '</div><div class="geo-row-avg">' + (uTotal/usCount).toFixed(1) + '</div></div>' +
+        '<br><h3>Public vs. Private</h3>' +
+        '<div class="geo-row"><div class="geo-row-name">Public</div><div class="geo-row-count">' + pubN + '</div><div class="geo-row-avg">' + (pubTotal/pubN).toFixed(1) + '</div></div>' +
+        '<div class="geo-row"><div class="geo-row-name">Private</div><div class="geo-row-count">' + privN + '</div><div class="geo-row-avg">' + (privTotal/privN).toFixed(1) + '</div></div>' +
+        '<br><h3>Avg Score by Region (min 2)</h3>' + avgBarsHtml +
+      '</div>' +
+      '<div class="geo-card"><h3>Best Course per Region</h3>' + topListHtml + '</div>' +
+    '</div>' +
+    '<div class="chart-box" style="margin-top:1rem"><div class="chart-title">Average Score by Region (min 2 courses)</div>' +
+    '<canvas id="geoChart" style="max-height:320px"></canvas></div>';
+}
+
+function initGeoChart() {
+  var regionRows = [];
+  for (var r in byRegionData) {
+    var v = byRegionData[r];
+    regionRows.push({name:r, count:v.count, avg:(v.total/v.count)});
+  }
+  var avgRows = regionRows.filter(function(r){ return r.count >= 2; }).sort(function(a,b){ return b.avg - a.avg; });
+  var intlSet = {Scotland:1,Ireland:1,England:1,'N. Ireland':1,Wales:1,Australia:1,Mexico:1};
+  new Chart(document.getElementById('geoChart'), {
+    type:'bar',
+    data:{
+      labels: avgRows.map(function(r){ return r.name; }),
+      datasets:[{
+        label:'Avg Score',
+        data: avgRows.map(function(r){ return r.avg.toFixed(1); }),
+        backgroundColor: avgRows.map(function(r){ return intlSet[r.name] ? 'rgba(46,107,158,0.8)' : 'rgba(45,90,45,0.8)'; }),
+        borderColor: avgRows.map(function(r){ return intlSet[r.name] ? '#2e6b9e' : '#2d5a2d'; }),
+        borderWidth:1, borderRadius:2
+      }]
+    },
+    options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{ticks:Object.assign({maxRotation:40},AX),grid:GR},y:{ticks:AX,grid:GR,min:20}}}
+  });
+}
+
+// ARCHITECTS
+var archListData = null;
+function buildArchitects() {
+  var el = document.getElementById('architects');
+  var archMap = {};
+  for (var i = 0; i < RAW.length; i++) {
+    var c = RAW[i];
+    var designers = (c.designer || 'Unknown').split(', ');
+    for (var d = 0; d < designers.length; d++) {
+      var name = designers[d].trim();
+      if (!name) continue;
+      if (!archMap[name]) archMap[name] = {count:0,total:0,courses:[]};
+      archMap[name].count++;
+      archMap[name].total += c.adj_score || 0;
+      archMap[name].courses.push(c);
+    }
+  }
+  archListData = [];
+  for (var name in archMap) {
+    if (archMap[name].count >= 2) {
+      archListData.push({name:name, count:archMap[name].count, avg:archMap[name].total/archMap[name].count, courses:archMap[name].courses.sort(function(a,b){ return a.rank-b.rank; })});
+    }
+  }
+  archListData.sort(function(a,b){ return b.avg - a.avg; });
+
+  var rowsHtml = '';
+  for (var i = 0; i < archListData.length; i++) {
+    var a = archListData[i];
+    var tags = '';
+    for (var j = 0; j < a.courses.length; j++) {
+      tags += '<span class="arch-tag">#' + a.courses[j].rank + ' ' + esc(a.courses[j].name) + '</span>';
+    }
+    rowsHtml += '<div class="arch-row">' +
+      '<div><div class="arch-name">' + esc(a.name) + '</div><div style="font-family:Courier Prime,monospace;font-size:.65rem;color:var(--grey-mid);margin-top:.15rem">' + a.count + ' courses</div></div>' +
+      '<div class="arch-courses">' + tags + '</div>' +
+      '<div class="arch-count">avg</div>' +
+      '<div class="arch-avg">' + a.avg.toFixed(1) + '</div>' +
+    '</div>';
+  }
+  el.innerHTML =
+    '<h2 class="section-title">Course Architects</h2>' +
+    '<p class="section-sub" style="margin-bottom:1rem">Designers with 2+ courses &middot; ranked by average score</p>' +
+    '<div class="arch-list">' + rowsHtml + '</div>' +
+    '<div class="chart-box" style="margin-top:1.5rem"><div class="chart-title">Average Score by Architect (2+ courses)</div>' +
+    '<canvas id="archChart" style="max-height:400px"></canvas></div>';
+}
+
+function initArchChart() {
+  new Chart(document.getElementById('archChart'), {
+    type:'bar',
+    data:{
+      labels: archListData.map(function(a){ return a.name; }),
+      datasets:[
+        {label:'Avg Score', data:archListData.map(function(a){ return a.avg.toFixed(1); }), backgroundColor:'rgba(45,90,45,0.72)', borderColor:'#2d5a2d', borderWidth:1, borderRadius:2},
+        {label:'# Courses', data:archListData.map(function(a){ return a.count; }), backgroundColor:'rgba(46,107,158,0.45)', borderColor:'#2e6b9e', borderWidth:1, borderRadius:2, yAxisID:'y2'}
+      ]
+    },
+    options:{responsive:true,
+      plugins:{legend:{labels:{color:'#4a5548',font:{family:'Courier Prime',size:10}}}},
+      scales:{
+        x:{ticks:Object.assign({maxRotation:45},AX),grid:GR},
+        y:{ticks:AX,grid:GR,min:20,title:{display:true,text:'Avg Score',color:'#4a5548',font:{size:10}}},
+        y2:{position:'right',ticks:{color:'#2e6b9e',font:{family:'Courier Prime',size:10}},grid:{display:false},title:{display:true,text:'# Courses',color:'#2e6b9e',font:{size:10}}}
+      }}
+  });
+}
+
+// ATTRIBUTES
+function buildAttributes() {
+  var el = document.getElementById('attributes');
+  var attrs = ['routing','history','memories','value','vibes','visuals'];
+  var labels = ['Routing','History','Memories','Value','Vibes','Visuals'];
+
+  var top5Html = '';
+  for (var ai = 0; ai < attrs.length; ai++) {
+    var a = attrs[ai];
+    var sorted = RAW.filter(function(c){ return c[a] != null; }).sort(function(x,y){ return y[a]-x[a]; }).slice(0,5);
+    var rows = '';
+    for (var i = 0; i < sorted.length; i++) {
+      rows += '<div class="geo-row">' +
+        '<div style="font-family:Playfair Display,serif;font-size:.95rem;font-weight:700;color:#bbb;margin-right:7px">' + (i+1) + '</div>' +
+        '<div class="geo-row-name" style="font-size:.76rem">' + esc(sorted[i].name) + '</div>' +
+        '<div class="geo-row-avg">' + sorted[i][a] + '</div></div>';
+    }
+    top5Html += '<div class="geo-card"><h3>' + labels[ai] + '</h3>' + rows + '</div>';
+  }
+  var bonusSorted = RAW.slice().sort(function(a,b){ return b.bonus-a.bonus; }).slice(0,5);
+  var bonusRows = '';
+  for (var i = 0; i < bonusSorted.length; i++) {
+    bonusRows += '<div class="geo-row">' +
+      '<div style="font-family:Playfair Display,serif;font-size:.95rem;font-weight:700;color:#bbb;margin-right:7px">' + (i+1) + '</div>' +
+      '<div class="geo-row-name" style="font-size:.76rem">' + esc(bonusSorted[i].name) + '</div>' +
+      '<div class="geo-row-avg">+' + bonusSorted[i].bonus + '</div></div>';
+  }
+
+  el.innerHTML =
+    '<h2 class="section-title">Score Attributes</h2>' +
+    '<div class="charts-grid">' +
+      '<div class="chart-box"><div class="chart-title">Average per Attribute (all courses)</div><canvas id="attrBar"></canvas></div>' +
+      '<div class="chart-box"><div class="chart-title">Attribute Averages by Tier</div><canvas id="attrTier"></canvas></div>' +
+      '<div class="chart-box full"><div class="chart-title">Routing vs. Visuals &mdash; All Courses</div><canvas id="scatter" style="max-height:340px"></canvas></div>' +
+    '</div>' +
+    '<div style="margin-top:2rem"><h2 class="section-title">Top 5 by Each Attribute</h2>' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1rem">' +
+      top5Html + '<div class="geo-card"><h3>Highest Bonus</h3>' + bonusRows + '</div>' +
+    '</div></div>';
+}
+
+function initAttrCharts() {
+  var attrs = ['routing','history','memories','value','vibes','visuals'];
+  var labels = ['Routing','History','Memories','Value','Vibes','Visuals'];
+
+  var overallAvgs = [];
+  for (var ai = 0; ai < attrs.length; ai++) {
+    var a = attrs[ai], sum = 0, n = 0;
+    for (var i = 0; i < RAW.length; i++) { if (RAW[i][a] != null) { sum += RAW[i][a]; n++; } }
+    overallAvgs.push(n ? (sum/n).toFixed(2) : 0);
+  }
+
+  var tierAvgs = [];
+  for (var ti = 0; ti < TIER_ORDER.length; ti++) {
+    var t = TIER_ORDER[ti];
+    var tc = RAW.filter(function(c){ return c.tier === t; });
+    var row = [];
+    for (var ai = 0; ai < attrs.length; ai++) {
+      var a = attrs[ai], sum = 0, n = 0;
+      for (var i = 0; i < tc.length; i++) { if (tc[i][a] != null) { sum += tc[i][a]; n++; } }
+      row.push(n ? (sum/n).toFixed(2) : 0);
+    }
+    tierAvgs.push(row);
+  }
+
+  var attrBg = ['rgba(45,90,45,.75)','rgba(46,107,158,.75)','rgba(139,0,0,.75)','rgba(80,120,80,.75)','rgba(107,168,107,.75)','rgba(90,100,85,.75)'];
+  var attrBd = ['#2d5a2d','#2e6b9e','#8b0000','#507850','#6ba86d','#5a6455'];
+
+  new Chart(document.getElementById('attrBar'), {
+    type:'bar',
+    data:{labels:labels,datasets:[{data:overallAvgs,backgroundColor:attrBg,borderColor:attrBd,borderWidth:1,borderRadius:2}]},
+    options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{ticks:AX,grid:GR},y:{ticks:AX,grid:GR,min:0,max:10}}}
+  });
+
+  var tierDatasets = [];
+  for (var ti = 0; ti < TIER_ORDER.length; ti++) {
+    var t = TIER_ORDER[ti];
+    tierDatasets.push({label:t==='God'?'God Tier':'Tier '+t, data:tierAvgs[ti], backgroundColor:TIER_COLORS[ti], borderColor:TIER_BORDERS[ti], borderWidth:1, borderRadius:2});
+  }
+  new Chart(document.getElementById('attrTier'), {
+    type:'bar',
+    data:{labels:labels,datasets:tierDatasets},
+    options:{responsive:true,plugins:{legend:{labels:{color:'#4a5548',font:{family:'Courier Prime',size:9}}}},scales:{x:{ticks:AX,grid:GR},y:{ticks:AX,grid:GR,min:0,max:11}}}
+  });
+
+  var scatterDatasets = [];
+  for (var ti = 0; ti < TIER_ORDER.length; ti++) {
+    var t = TIER_ORDER[ti];
+    var pts = RAW.filter(function(c){ return c.tier===t && c.routing!=null && c.visuals!=null; })
+                 .map(function(c){ return {x:c.routing,y:c.visuals,label:c.name}; });
+    scatterDatasets.push({label:t==='God'?'God Tier':'Tier '+t,data:pts,backgroundColor:TIER_COLORS[ti],borderColor:TIER_BORDERS[ti],pointRadius:4,pointHoverRadius:7});
+  }
+  new Chart(document.getElementById('scatter'), {
+    type:'scatter',
+    data:{datasets:scatterDatasets},
+    options:{responsive:true,
+      plugins:{legend:{labels:{color:'#4a5548',font:{family:'Courier Prime',size:10}}},tooltip:{callbacks:{label:function(ctx){ return ctx.raw.label + ' (R:' + ctx.raw.x + ', V:' + ctx.raw.y + ')'; }}}},
+      scales:{x:{title:{display:true,text:'Routing',color:'#4a5548'},ticks:AX,grid:GR,min:0,max:11},y:{title:{display:true,text:'Visuals',color:'#4a5548'},ticks:AX,grid:GR,min:0,max:11}}
+    }
+  });
+}
+
+// MAP
+var mapInstance = null, mapMarkers = [], mapBuilt = false;
+var mapFilter = {tier:'', world:'', search:''};
+
+function buildMap() {
+  var el = document.getElementById('map');
+  var tierOpts = '';
+  for (var i = 0; i < TIER_ORDER.length; i++) {
+    var t = TIER_ORDER[i];
+    tierOpts += '<option value="' + t + '">' + (t==='God'?'God Tier':'Tier '+t) + '</option>';
+  }
+  var legendHtml = '';
+  for (var t in MAP_COLORS) {
+    legendHtml += '<div class="map-legend-item"><div class="map-legend-dot" style="background:' + MAP_COLORS[t] + '"></div><span>' + (t==='God'?'God Tier':'Tier '+t) + '</span></div>';
+  }
+  el.innerHTML =
+    '<h2 class="section-title">Course Map</h2>' +
+    '<div class="map-controls">' +
+      '<label>Tier</label><select id="map-tier"><option value="">All Tiers</option>' + tierOpts + '</select>' +
+      '<label>Region</label><select id="map-world"><option value="">All</option><option value="World">International</option><option value="U.S.">United States</option></select>' +
+      '<label>Search</label><input type="text" id="map-search" placeholder="Course name or city..." style="min-width:180px">' +
+      '<span id="map-count" style="font-family:Courier Prime,monospace;font-size:.7rem;color:var(--grey-mid);margin-left:.5rem"></span>' +
+    '</div>' +
+    '<div id="map-container"></div>' +
+    '<div class="map-legend">' + legendHtml + '</div>';
+
+  mapInstance = L.map('map-container', {center:[30,-20], zoom:3});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    attribution:'&copy; OpenStreetMap &copy; CARTO', subdomains:'abcd', maxZoom:19
+  }).addTo(mapInstance);
+  mapInstance.invalidateSize();
+  renderMapMarkers();
+
+  document.getElementById('map-tier').addEventListener('change', function(e){ mapFilter.tier=e.target.value; renderMapMarkers(); });
+  document.getElementById('map-world').addEventListener('change', function(e){ mapFilter.world=e.target.value; renderMapMarkers(); });
+  document.getElementById('map-search').addEventListener('input', function(e){ mapFilter.search=e.target.value.toLowerCase(); renderMapMarkers(); });
+}
+
+function renderMapMarkers() {
+  if (!mapInstance) return;
+  for (var i = 0; i < mapMarkers.length; i++) mapMarkers[i].remove();
+  mapMarkers = [];
+  var data = [];
+  for (var i = 0; i < RAW.length; i++) {
+    var c = RAW[i];
+    if (c.lat == null) continue;
+    if (mapFilter.tier && c.tier !== mapFilter.tier) continue;
+    if (mapFilter.world && c.world !== mapFilter.world) continue;
+    if (mapFilter.search) {
+      var q = mapFilter.search;
+      if ((c.name + c.city + regionLabel(c.state)).toLowerCase().indexOf(q) === -1) continue;
+    }
+    data.push(c);
+  }
+  var grouped = {};
+  for (var i = 0; i < data.length; i++) {
+    var c = data[i], key = c.lat + ',' + c.lng;
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(c);
+  }
+  for (var key in grouped) {
+    var courses = grouped[key].sort(function(a,b){ return a.rank-b.rank; });
+    var best = courses[0];
+    var color = MAP_COLORS[best.tier] || '#888';
+    var size = best.tier==='God' ? 22 : best.tier==='1' ? 18 : best.rank<=50 ? 16 : 14;
+    var svgHtml = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + Math.round(size*1.4) + '" viewBox="0 0 24 34">' +
+      '<path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 22 12 22S24 21 24 12C24 5.4 18.6 0 12 0z" fill="' + color + '" stroke="rgba(0,0,0,0.3)" stroke-width="1.5" opacity="0.92"/>' +
+      '<circle cx="12" cy="12" r="5" fill="white" opacity="0.9"/></svg>';
+    var icon = L.divIcon({html:svgHtml, className:'', iconSize:[size,Math.round(size*1.4)], iconAnchor:[size/2,Math.round(size*1.4)], popupAnchor:[0,-Math.round(size*1.2)]});
+    var popupParts = [];
+    for (var i = 0; i < courses.length; i++) {
+      var c = courses[i];
+      var sep = (courses.length > 1 && i < courses.length-1) ? 'border-bottom:1px solid #e4e8e2;padding-bottom:8px;margin-bottom:8px' : '';
+      popupParts.push('<div style="' + sep + '">' +
+        '<div class="popup-rank">#' + c.rank + '</div>' +
+        '<div class="popup-name">' + esc(c.name) + '</div>' +
+        '<div class="popup-loc">' + esc(c.city) + ' &middot; ' + regionLabel(c.state) + ' &middot; ' + c.access + '</div>' +
+        '<div class="popup-score">' + n2(c.adj_score) + '<span style="font-size:.7rem;color:var(--grey-mid)"> / 100</span></div>' +
+        '<div class="popup-designer">' + esc(c.designer || '') + '</div>' +
+        '<div class="popup-badges">' + tierBadge(c.tier) + '<span style="font-family:Courier Prime,monospace;font-size:.65rem;color:var(--grey-mid);margin-left:.3rem">' + c.year + '</span></div>' +
+        (c.comment ? '<div class="popup-comment">' + esc(c.comment) + '</div>' : '') +
+      '</div>');
+    }
+    var marker = L.marker([best.lat,best.lng],{icon:icon}).addTo(mapInstance)
+      .bindPopup('<div style="max-height:320px;overflow-y:auto">' + popupParts.join('') + '</div>', {maxWidth:300});
+    mapMarkers.push(marker);
+  }
+  var countEl = document.getElementById('map-count');
+  if (countEl) countEl.textContent = data.length + ' courses shown';
+}
+
+// TABLE
+var tableSort = {col:'rank',dir:1};
+var tableFilter = {tier:'',world:'',access:'',search:''};
+
+function buildTable() {
+  var el = document.getElementById('table');
+  var tierOpts = '';
+  for (var i = 0; i < TIER_ORDER.length; i++) {
+    var t = TIER_ORDER[i];
+    tierOpts += '<option value="' + t + '">' + (t==='God'?'God Tier':'Tier '+t) + '</option>';
+  }
+  el.innerHTML =
+    '<h2 class="section-title">All Courses</h2>' +
+    '<div class="filter-bar">' +
+      '<label>Tier</label><select id="f-tier"><option value="">All Tiers</option>' + tierOpts + '</select>' +
+      '<label>Region</label><select id="f-world"><option value="">All</option><option value="World">International</option><option value="U.S.">United States</option></select>' +
+      '<label>Access</label><select id="f-access"><option value="">All</option><option value="Public">Public</option><option value="Private">Private</option></select>' +
+      '<label>Search</label><input type="text" id="f-search" placeholder="Name, designer, city..." style="min-width:190px">' +
+    '</div>' +
+    '<div class="table-wrap"><table>' +
+    '<thead><tr>' +
+      '<th data-col="rank">Rank</th><th data-col="name">Course</th><th data-col="city">Location</th>' +
+      '<th data-col="designer">Designer</th><th data-col="adj_score">Score</th>' +
+      '<th data-col="routing">Routing</th><th data-col="history">History</th><th data-col="memories">Memories</th>' +
+      '<th data-col="value">Value</th><th data-col="vibes">Vibes</th><th data-col="visuals">Visuals</th>' +
+      '<th data-col="bonus">Bonus</th><th data-col="tier">Tier</th><th data-col="year">Year</th>' +
+    '</tr></thead>' +
+    '<tbody id="table-body"></tbody></table></div>' +
+    '<div id="table-count" style="font-family:Courier Prime,monospace;font-size:.7rem;color:var(--grey-mid);margin-top:.7rem;letter-spacing:.08em"></div>';
+
+  var ths = document.querySelectorAll('th[data-col]');
+  for (var i = 0; i < ths.length; i++) {
+    (function(th) {
+      th.addEventListener('click', function() {
+        var col = th.getAttribute('data-col');
+        if (tableSort.col === col) tableSort.dir *= -1;
+        else { tableSort.col = col; tableSort.dir = 1; }
+        renderTable();
+      });
+    })(ths[i]);
+  }
+  var filterIds = ['f-tier','f-world','f-access'];
+  for (var i = 0; i < filterIds.length; i++) {
+    (function(id) {
+      document.getElementById(id).addEventListener('change', function(e) {
+        tableFilter[id.slice(2)] = e.target.value;
+        renderTable();
+      });
+    })(filterIds[i]);
+  }
+  document.getElementById('f-search').addEventListener('input', function(e) {
+    tableFilter.search = e.target.value.toLowerCase();
+    renderTable();
+  });
+  renderTable();
+}
+
+function renderTable() {
+  var data = [];
+  for (var i = 0; i < RAW.length; i++) {
+    var c = RAW[i];
+    if (tableFilter.tier && c.tier !== tableFilter.tier) continue;
+    if (tableFilter.world && c.world !== tableFilter.world) continue;
+    if (tableFilter.access && c.access !== tableFilter.access) continue;
+    if (tableFilter.search) {
+      var q = tableFilter.search;
+      if ((c.name + (c.designer||'') + c.city + regionLabel(c.state)).toLowerCase().indexOf(q) === -1) continue;
+    }
+    data.push(c);
+  }
+  var col = tableSort.col, dir = tableSort.dir;
+  data.sort(function(a,b) {
+    var av = a[col], bv = b[col];
+    if (av == null) av = dir > 0 ? Infinity : -Infinity;
+    if (bv == null) bv = dir > 0 ? Infinity : -Infinity;
+    if (typeof av === 'string') { av = av.toLowerCase(); bv = (bv||'').toString().toLowerCase(); }
+    return av < bv ? -dir : av > bv ? dir : 0;
+  });
+  var rows = '';
+  for (var i = 0; i < data.length; i++) {
+    var c = data[i];
+    rows += '<tr title="' + esc(c.comment || '') + '">' +
+      '<td class="td-rank">' + c.rank + '</td>' +
+      '<td style="font-weight:600;max-width:200px">' + esc(c.name) + '</td>' +
+      '<td style="font-size:.75rem">' + esc(c.city) + ', ' + regionLabel(c.state) + '</td>' +
+      '<td style="font-size:.72rem;color:var(--sky);max-width:160px">' + esc(c.designer || '') + '</td>' +
+      '<td class="td-score">' + n2(c.adj_score) + '</td>' +
+      '<td>' + safe(c.routing) + '</td><td>' + safe(c.history) + '</td><td>' + safe(c.memories) + '</td>' +
+      '<td>' + safe(c.value) + '</td><td>' + safe(c.vibes) + '</td><td>' + safe(c.visuals) + '</td>' +
+      '<td>' + (c.bonus || 0) + '</td>' +
+      '<td>' + tierBadge(c.tier) + '</td>' +
+      '<td style="font-family:Courier Prime,monospace;font-size:.7rem;color:var(--grey-mid)">' + (c.year || '') + '</td>' +
+    '</tr>';
+  }
+  document.getElementById('table-body').innerHTML = rows;
+  document.getElementById('table-count').textContent = 'Showing ' + data.length + ' of ' + RAW.length + ' courses';
+}
+
+// INIT
+buildTop10();
+buildTiers();
+buildGeo();
+buildArchitects();
+buildAttributes();
+buildTable();
+
+})();
+</script>
+</body>
+</html>
